@@ -17,6 +17,7 @@ from apps.audit import service as audit
 from .flow import diff_maps, map_metrics
 from .models import (Failure, FailureMode, FailurePhoto, PfmeaItem, Process, ProcessLink, ProcessRevision, Proposal, RevisionState,
                      empty_content, suggested_occurrence)
+from apps.orgs.auth import sin_agentes
 from .serializers import (
     FailureModeSerializer,
     FailurePhotoSerializer,
@@ -177,6 +178,7 @@ class RevisionViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def approve(self, request, pk=None):
+        sin_agentes(request, "aprobar revisiones")
         from apps.kaizen.models import Kaizen
 
         rev = self.get_object()
@@ -214,6 +216,7 @@ class RevisionViewSet(mixins.RetrieveModelMixin, mixins.UpdateModelMixin, mixins
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
+        sin_agentes(request, "rechazar revisiones")
         rev = self.get_object()
         if rev.state != RevisionState.IN_REVIEW:
             raise ValidationError("Solo se puede regresar una revisión que esté en revisión.")
@@ -369,6 +372,7 @@ class ProposalViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
+        sin_agentes(request, "revisar propuestas")
         p = self.get_object()
         if not can_review_change(request.user, p.process):
             raise PermissionDenied("Las propuestas las revisa el dueño del proceso o un Black Belt.")

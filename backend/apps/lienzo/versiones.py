@@ -1,7 +1,8 @@
 """Flujos oficiales: qué cambió entre la versión vigente y el borrador (o entre dos revisiones).
 
 El flujo vivo es siempre el borrador; la revisión aprobada es la oficial. Este módulo compara el diagrama (pasos, flechas
-y áreas), no los findings ni los Kaizen, que se registran sobre el flujo sin cambiar el documento.
+y áreas), el punto clave y las fotos de cada paso, y la ficha del documento (alcance, dueño, seguridad, EPP de la IT…);
+no los findings ni los Kaizen, que se registran sobre el flujo sin cambiar el documento.
 """
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -14,7 +15,17 @@ from .models import Flujo, FlujoRevision
 from .serializers import FlujoSerializer
 
 CAMPOS = [("texto", "nombre"), ("tipo", "símbolo"), ("tiempo_trabajo", "tiempo"), ("tiempo_espera", "espera"),
-          ("valor", "valor"), ("medio", "registro"), ("responsable", "responsable"), ("carril", "área")]
+          ("valor", "valor"), ("medio", "registro"), ("responsable", "responsable"), ("carril", "área"), ("detalle", "punto clave")]
+FICHA = {"nombre": "nombre", "descripcion": "objetivo", "codigo": "código", "dueno": "dueño del proceso", "alcance": "alcance",
+         "proveedores": "proveedores", "entradas": "entradas", "salidas": "salidas", "clientes": "clientes", "recursos": "recursos",
+         "definiciones": "definiciones", "referencias": "referencias", "retencion": "retención", "revision_meses": "periodo de revisión",
+         "it_seguridad": "seguridad (IT)", "it_calidad": "puntos de calidad (IT)", "it_herramientas": "herramientas (IT)",
+         "it_materiales": "materiales (IT)", "it_epp": "equipo de protección (IT)", "unidad_tiempo": "unidad de tiempo"}
+
+
+def _corto(v, n=60):
+    s = " ".join(str(v).split()) if v not in (None, "") else "—"
+    return s if len(s) <= n else s[: n - 1] + "…"
 VALOR = {"va": "VA", "necesario": "NNVA", "desperdicio": "NVA", "": "sin clasificar", None: "sin clasificar"}
 
 
@@ -44,6 +55,10 @@ def comparar(antes: dict, despues: dict) -> dict:
                 va, vb = VALOR.get(va, va), VALOR.get(vb, vb)
             if (va or None) != (vb or None):
                 cambios.append(f"{nombre}: {va if va not in (None, '') else '—'} → {vb if vb not in (None, '') else '—'}")
+        fa = sorted(str(x.get("url")) for x in a.get("fotos") or [])
+        fb = sorted(str(x.get("url")) for x in b.get("fotos") or [])
+        if fa != fb:
+            cambios.append(f"fotos/videos: {len(fa)} → {len(fb)}" if len(fa) != len(fb) else "se cambió la foto o el video")
         if cambios:
             lineas.append({"tipo": "modificado", "texto": f"«{b['texto']}»: " + "; ".join(cambios)})
     nombre = {**{str(n["id"]): n["texto"] for n in antes.get("nodos", [])}, **{str(n["id"]): n["texto"] for n in despues.get("nodos", [])}}
@@ -65,6 +80,12 @@ def comparar(antes: dict, despues: dict) -> dict:
     for i in areas_a.keys() & areas_b.keys():
         if areas_a[i] != areas_b[i]:
             lineas.append({"tipo": "area", "texto": f"Área renombrada: «{areas_a[i]}» → «{areas_b[i]}»"})
+    for k, nombre_campo in FICHA.items():
+        va, vb = antes.get(k), despues.get(k)
+        if k not in antes and k not in despues:
+            continue
+        if (va or None) != (vb or None):
+            lineas.append({"tipo": "ficha", "texto": f"Ficha · {nombre_campo}: {_corto(va)} → {_corto(vb)}"})
     return {"total": len(lineas), "cambios": lineas}
 
 

@@ -27,6 +27,22 @@ export default function ConectarClaude() {
           </div>
         ))}
       </div>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <div className="card border-emerald-200 p-3">
+          <div className="text-[13px] font-semibold text-emerald-800">Lo que un agente sí puede hacer</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[12.5px] text-slate-600">
+            <li>Leer los flujos de tus empresas (con tu rol)</li><li>Crear y editar flujos donde tú puedes editar (respeta los departamentos)</li>
+            <li>Anotar findings, documentos y la ficha del proceso</li><li>Analizar, acomodar y mandar un flujo a revisión</li>
+          </ul>
+        </div>
+        <div className="card border-red-200 p-3">
+          <div className="text-[13px] font-semibold text-red-800">Lo que solo haces tú, en la app</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[12.5px] text-slate-600">
+            <li>Firmar como revisor, aprobar o publicar la versión oficial</li><li>Invitar o quitar personas, cambiar roles, departamentos y permisos</li>
+            <li>Crear empresas, tokens o cambiar contraseñas</li><li>Todo lo que hace un agente queda en la bitácora con su token</li>
+          </ul>
+        </div>
+      </div>
       <TokensClaude />
       <div className="card mt-4 p-4">
         <div className="mb-2 text-[12px] font-bold uppercase tracking-wide text-slate-500">Ideas para pedirle a Claude</div>

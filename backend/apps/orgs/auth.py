@@ -20,6 +20,8 @@ class TokenPersonalAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("Token no válido o revocado.")
         ms = Membership.objects.filter(user=t.user).select_related("organization")
         pedida = request.META.get("HTTP_X_PLEXO_EMPRESA")
+        if pedida and not str(pedida).isdigit():
+            raise exceptions.ParseError("X-Plexo-Empresa debe ser el número de la empresa.")
         if pedida:
             m = ms.filter(organization_id=pedida).first()
             if not m:
@@ -35,3 +37,14 @@ class TokenPersonalAuthentication(authentication.BaseAuthentication):
 
     def authenticate_header(self, request):
         return self.keyword
+
+
+def es_agente(request) -> bool:
+    """La petición viene de un agente (Claude por MCP u otro programa) con token personal, no de la persona en la app."""
+    return isinstance(getattr(request, "auth", None), TokenPersonal)
+
+
+def sin_agentes(request, que="esto"):
+    """Firmar, aprobar, publicar y administrar personas lo hace una persona en la app, nunca un agente con token."""
+    if es_agente(request):
+        raise exceptions.PermissionDenied(f"Un agente no puede {que}: hazlo tú en Plexo Flow.")

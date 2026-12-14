@@ -12,6 +12,7 @@ from apps.processes.views import can_manage_process, can_review_change
 
 from .models import ActionItem, ImprovementTarget, Kaizen
 from .serializers import ActionItemSerializer, ImprovementTargetSerializer, KaizenSerializer
+from apps.orgs.auth import sin_agentes
 
 KAIZEN_FIELDS = ["kind", "title", "problem", "root_cause", "countermeasure", "waste", "ecrs", "changes_flow", "stage", "owner", "due_date",
                  "time_before", "time_after", "time_unit", "annual_volume", "labor_rate", "other_savings_annual", "currency",
@@ -81,6 +82,7 @@ class KaizenViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
         """Black Belt review of a submitted Kaizen: accepted, returned (needs information) or rejected."""
+        sin_agentes(request, "revisar Kaizen")
         k = self.get_object()
         if not can_review_change(request.user, k.process):
             raise PermissionDenied("Las propuestas de Kaizen las revisa un Black Belt o el dueño del proceso.")
@@ -117,6 +119,7 @@ class KaizenViewSet(viewsets.ModelViewSet):
         Black Belt validation of the claimed savings (time and money), signed with the password.
         Body: decision validated|rejected, hours_annual, savings_annual (defaults: the estimate), notes, password.
         """
+        sin_agentes(request, "validar ahorros")
         k = self.get_object()
         if not is_ci_reviewer(request.user):
             raise PermissionDenied("Los ahorros los valida un Black Belt (o un administrador).")

@@ -34,7 +34,7 @@ def test_login_lockout_and_me(users, client_for):
     for _ in range(5):
         assert c.post("/api/v1/auth/login/", {"username": "viewer", "password": "wrong"}, format="json").status_code == 400
     r = c.post("/api/v1/auth/login/", {"username": "viewer", "password": PWD}, format="json")
-    assert r.status_code == 423
+    assert r.status_code == 400 and "espera" in r.data["detail"]  # bloqueada, sin revelar que la cuenta existe
     assert c.get("/api/v1/auth/me/").data["authenticated"] is False
 
 
@@ -267,3 +267,11 @@ def test_black_belt_flow_savings_and_dashboard(users, client_for):
     d = owner.get("/api/v1/dashboard/improvement/").data
     assert d["kpis"]["validated_savings"] == 9000 and d["kpis"]["roi"] == 11.2
     assert any(row["code"] == k["code"] for row in d["triple_constraint"])
+
+
+def test_idioma_del_perfil(users, client_for):
+    c = client_for(users["viewer"])
+    assert c.get("/api/v1/auth/me/").data["idioma"] == ""
+    assert c.patch("/api/v1/auth/idioma/", {"idioma": "en"}, format="json").status_code == 200
+    assert c.get("/api/v1/auth/me/").data["idioma"] == "en"
+    assert c.patch("/api/v1/auth/idioma/", {"idioma": "fr"}, format="json").status_code == 400

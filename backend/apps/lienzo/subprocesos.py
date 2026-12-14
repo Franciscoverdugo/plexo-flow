@@ -52,13 +52,17 @@ def ruta(flujo):
 @permission_classes([IsAuthenticated])
 def detallar(request, pid):
     """Crea el subproceso de un paso (editor o más). Si ya existe, lo devuelve."""
-    if not has_role(request.user, Role.EDITOR):
-        return Response({"detail": "Necesitas rol de editor."}, status=403)
+    if not has_role(request.user, Role.CALIDAD):
+        return Response({"detail": "Necesitas rol de Calidad o de editor."}, status=403)
     n = Nodo.objects.select_related("flujo", "carril").filter(pk=pid).first()
     if not n:
         return Response({"detail": "Ese paso no existe."}, status=404)
     if n.subflujo_id:
         return Response({"id": n.subflujo_id, "nuevo": False})
+    from .permisos import puede_recorrer
+
+    if not puede_recorrer(request.user, n.flujo):
+        return Response({"detail": "Solo Calidad o los editores de este flujo crean sus pasos de trabajo."}, status=403)
     if n.tipo not in DETALLABLES:
         return Response({"detail": "Solo los pasos del proceso se pueden detallar (no inicio, fin ni notas)."}, status=400)
     padre_flujo = n.flujo
@@ -70,6 +74,7 @@ def detallar(request, pid):
         codigo = f"{codigo}-{str(n.id)[:4].upper()}"
     with transaction.atomic():
         sub = Flujo.objects.create(organization=padre_flujo.organization, nombre=n.texto or "Subproceso", area=padre_flujo.area,
+                                   departamento=padre_flujo.departamento,
                                    unidad_tiempo="min", codigo=codigo, dueno=padre_flujo.dueno,  # pasos de trabajo: en minutos
                                    descripcion=f"Subproceso del paso {numero:02d} «{n.texto}» de {padre_flujo.nombre}.",
                                    creado_por=request.user, padre=n)
@@ -95,7 +100,8 @@ def lista_maestra(request):
     """Registro oficial de documentos (ISO 9001 7.5.3): cada procedimiento y subproceso con código, revisión y estado."""
     if not has_role(request.user, Role.VIEWER):
         return Response({"detail": "Necesitas acceso de lectura."}, status=403)
-    flujos = list(Flujo.objects.all().prefetch_related("revisiones", "nodos").select_related("padre", "padre__flujo"))
+    flujos = list(Flujo.objects.all().prefetch_related("revisiones", "nodos")
+                  .select_related("padre", "padre__flujo", "departamento", "responsable"))
     filas = []
     for f in flujos:
         revs = list(f.revisiones.all())
@@ -103,6 +109,10 @@ def lista_maestra(request):
         pendiente = next((r for r in revs if r.estado == FlujoRevision.Estado.EN_REVISION), None)
         base = {
             "id": f.id, "nombre": f.nombre, "area": f.area, "dueno": f.dueno,
+            "departamento": ({"id": f.departamento.id, "nombre": f.departamento.nombre, "color": f.departamento.color,
+                              "orden": f.departamento.orden} if f.departamento_id else None),
+            "categoria": f.categoria, "proyecto": f.proyecto,
+            "responsable": (f.responsable.get_full_name() or f.responsable.username) if f.responsable_id else "",
             "padre": {"id": f.padre.flujo_id, "codigo": f.padre.flujo.codigo_efectivo, "paso": f.padre.texto} if f.padre_id and f.padre else None,
             "revision": vig.numero if vig else None, "vigente_desde": vig.vigente_desde if vig else None,
             "proxima_revision": vig.proxima_revision if vig else None,
@@ -115,7 +125,9 @@ def lista_maestra(request):
         filas.append({**base, "codigo": "HP-" + cod.removeprefix("PRO-"), "tipo": "Hoja de proceso", "url": f"/flujo/{f.id}/hoja"})
         if f.padre_id and any(n.tipo in analisis.PASOS and n.tipo not in ("inicio", "fin") for n in f.nodos.all()):
             filas.append({**base, "codigo": "IT-" + cod.removeprefix("PRO-"), "tipo": "Instrucción de trabajo", "url": f"/flujo/{f.id}/it"})
-    filas.sort(key=lambda x: (x["codigo"].split("-", 1)[-1], x["tipo"]))
+    # por departamento (en su orden), luego por código: así se imprime y se audita
+    filas.sort(key=lambda x: ((x["departamento"] or {}).get("orden", 9999), ((x["departamento"] or {}).get("nombre") or "~").lower(),
+                              x["codigo"].split("-", 1)[-1], x["tipo"]))
     return Response(filas)
 
 

@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
-from .models import Carril, Conexion, Flujo, FlujoRevision, Nodo, normalizar_valor
+from apps.accounts.serializers import MiembroField
+
+from .models import Carril, Conexion, Departamento, Flujo, FlujoRevision, Nodo, normalizar_valor
 
 
 class NodoSerializer(serializers.ModelSerializer):
@@ -43,8 +45,8 @@ class NodoSerializer(serializers.ModelSerializer):
     def get_fotos(self, obj):
         from django.conf import settings
 
-        return [{"id": f.id, "url": f"{settings.BASE_PATH}/api/v1/media/{(f.video or f.imagen).name}", "tipo": "video" if f.video else "foto"}
-                for f in obj.fotos.all()]
+        return [{"id": f.id, "url": f"{settings.BASE_PATH}/api/v1/media/{(f.video or f.imagen).name}", "tipo": "video" if f.video else "foto",
+                 "despues": f.despues} for f in obj.fotos.all()]
 
     def to_internal_value(self, data):
         if hasattr(data, "get") and data.get("valor"):
@@ -95,6 +97,45 @@ class CarrilSerializer(serializers.ModelSerializer):
         fields = ["id", "flujo", "nombre", "orden", "y", "alto"]
 
 
+ORGANIZACION = ["departamento", "departamento_info", "categoria", "proyecto", "responsable", "responsable_nombre", "creado_por_id",
+                "estado", "vencido", "puede_editar"]
+
+
+class DepartamentoSerializer(serializers.ModelSerializer):
+    editores = MiembroField(many=True, required=False)
+    responsable = MiembroField(allow_null=True, required=False)
+    abreviatura = serializers.CharField(read_only=True)
+    flujos = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Departamento
+        fields = ["id", "nombre", "codigo", "color", "orden", "responsable", "editores", "abreviatura", "flujos"]
+
+    def get_flujos(self, obj):
+        return getattr(obj, "n_flujos", None)
+
+    def validate_nombre(self, v):
+        v = " ".join((v or "").split())
+        if not v:
+            raise serializers.ValidationError("Escribe el nombre del departamento.")
+        if Departamento.objects.filter(nombre__iexact=v).exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise serializers.ValidationError("Ya existe un departamento con ese nombre.")
+        return v
+
+    def validate_codigo(self, v):
+        v = (v or "").strip().upper()
+        if v and not v.isalnum():
+            raise serializers.ValidationError("Usa solo letras y números, p. ej. PRD.")
+        return v
+
+    def validate_color(self, v):
+        import re
+
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", v or ""):
+            raise serializers.ValidationError("Color en formato #RRGGBB.")
+        return v
+
+
 class FlujoSerializer(serializers.ModelSerializer):
     carriles = CarrilSerializer(many=True, read_only=True)
     nodos = NodoSerializer(many=True, read_only=True)
@@ -104,8 +145,49 @@ class FlujoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Flujo
         fields = ["id", "nombre", "descripcion", "area", "unidad_tiempo", "created_at", "updated_at", "carriles", "nodos", "conexiones",
-                  "problemas_abiertos", "codigo_efectivo", "revision_vigente", "padre", "ruta", *Flujo.FICHA]
+                  "problemas_abiertos", "codigo_efectivo", "revision_vigente", "padre", "ruta", *Flujo.FICHA, *ORGANIZACION]
         read_only_fields = ["created_at", "updated_at", "padre"]
+
+    responsable = MiembroField(allow_null=True, required=False)
+    departamento_info = serializers.SerializerMethodField()
+    responsable_nombre = serializers.SerializerMethodField()
+    creado_por_id = serializers.IntegerField(read_only=True)
+    estado = serializers.SerializerMethodField()
+    vencido = serializers.SerializerMethodField()
+    puede_editar = serializers.SerializerMethodField()
+
+    def get_departamento_info(self, obj):
+        d = obj.departamento if obj.departamento_id else None
+        return {"id": d.id, "nombre": d.nombre, "color": d.color, "abreviatura": d.abreviatura} if d else None
+
+    def get_responsable_nombre(self, obj):
+        u = obj.responsable if obj.responsable_id else None
+        return (u.get_full_name() or u.username) if u else ""
+
+    def get_estado(self, obj):
+        """Oficial si tiene versión aprobada; «en_revision» si espera firma; si no, borrador (calculado, nunca a mano)."""
+        revs = list(obj.revisiones.all())
+        if any(r.estado == FlujoRevision.Estado.EN_REVISION for r in revs):
+            return "en_revision"
+        return "oficial" if any(r.estado == FlujoRevision.Estado.APROBADA for r in revs) else "borrador"
+
+    def get_vencido(self, obj):
+        from django.utils import timezone
+
+        r = next((x for x in obj.revisiones.all() if x.estado == FlujoRevision.Estado.APROBADA), None)
+        return bool(r and r.proxima_revision and r.proxima_revision < timezone.localdate())
+
+    def get_puede_editar(self, obj):
+        from .permisos import puede_editar
+
+        req = self.context.get("request")
+        return bool(req and puede_editar(req.user, obj))
+
+    def validate(self, attrs):
+        dep = attrs.get("departamento")
+        if dep is not None:
+            attrs["area"] = dep.nombre  # el área (y el código PRO-XXX) sale del departamento
+        return attrs
 
     ruta = serializers.SerializerMethodField()
 
@@ -138,7 +220,7 @@ class FlujoResumenSerializer(FlujoSerializer):
 
     class Meta(FlujoSerializer.Meta):
         fields = ["id", "nombre", "descripcion", "area", "created_at", "updated_at", "problemas_abiertos", "pasos", "miniatura",
-                  "codigo_efectivo", "revision_vigente"]
+                  "codigo_efectivo", "revision_vigente", "padre", *ORGANIZACION]
 
     def get_pasos(self, obj):
         return sum(1 for n in obj.nodos.all() if n.tipo not in ("problema", "documento", "nota", "kaizen"))

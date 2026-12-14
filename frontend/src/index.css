@@ -10,6 +10,8 @@ body { @apply bg-slate-50 text-slate-800 text-[13.5px]; }
 .btn-gold { @apply border-gold bg-gold text-navy-700 font-semibold hover:bg-gold-600; }
 .btn-danger { @apply border-red-300 text-red-700 hover:bg-red-50; }
 .btn-sm { @apply px-2 py-1 text-xs; }
+/* en pantallas táctiles: botones de al menos 40px y campos de 16px (iOS no hace zoom al tocarlos) */
+@media (pointer: coarse) { .btn-sm { min-height: 40px; min-width: 40px; justify-content: center; } .input { font-size: 16px; } }
 .input { @apply w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[13px] focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy; }
 .label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
 .card { @apply rounded-md border border-slate-200 bg-white; }

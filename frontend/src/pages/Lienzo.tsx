@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { esTactil, useAncho } from "../lib/pantalla";
 import Evidencia from "../components/Evidencia";
+import Exportar from "../components/Exportar";
 import { FASE2, KAIZEN } from "../lib/fase";
 import { CELDA, COL, FILA, MARGEN, X0, ajustarACelda, medida, numerar } from "../lib/cuadricula";
 import { Asme, codigoHP, rev2, simbolo } from "../lib/asme";
@@ -149,7 +150,7 @@ function Mas({ data, selected }: { data: Datos; selected?: boolean }) {
   if (!selected || !data.mas || data.p.tipo === "fin") return null;
   const elegir = (t: string) => { setAbierto(false); data.mas?.current?.(t); };
   return (
-    <div className="nodrag nopan absolute -right-12 top-1/2 z-30 -translate-y-1/2" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <div className="nodrag nopan no-exportar absolute -right-12 top-1/2 z-30 -translate-y-1/2" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <button type="button" aria-label="Agregar el siguiente paso" aria-expanded={abierto} title="Agregar el siguiente paso: elige la figura"
         onClick={(e) => { e.stopPropagation(); setAbierto((v) => !v); }}
         className="grid h-10 w-10 place-items-center rounded-full border-2 border-white bg-gold text-[22px] font-bold leading-none text-slate-900 shadow-md">+</button>
@@ -260,7 +261,7 @@ function BandaCarril({ data }: NodeProps<Node<{ c: Carril; ancho: number; par: b
           className="flex min-h-0 flex-1 items-center justify-center overflow-hidden text-[17px] font-bold uppercase leading-[1.1] tracking-wide text-navy"
           style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", maxHeight: "100%" }}>{data.c.nombre}</button>
         {data.editable && (
-          <div className="nodrag flex flex-col items-center gap-1 text-[10px] text-slate-500">
+          <div className="nodrag no-exportar flex flex-col items-center gap-1 text-[10px] text-slate-500">
             <span className="sr-only">{filas} {filas === 1 ? "fila" : "filas"}</span>
             {!data.primero && <button className="grid h-7 w-7 place-items-center rounded border border-slate-300 bg-white font-bold leading-none text-navy active:bg-slate-100" title="Subir el departamento (con sus pasos)"
               aria-label={`Subir ${data.c.nombre}`} onClick={() => data.onMover?.(data.c, -1)}>▲</button>}
@@ -275,7 +276,7 @@ function BandaCarril({ data }: NodeProps<Node<{ c: Carril; ancho: number; par: b
       </div>
       {data.editable && data.ultimo && (
         <button type="button" onClick={() => data.onNuevo?.()} aria-label="Agregar un departamento (carril) abajo"
-          className="nodrag nopan absolute left-0 top-full mt-2 flex h-11 w-40 items-center justify-center gap-1 rounded-md border-2 border-dashed border-navy/60 bg-white text-[13px] font-bold text-navy shadow-sm active:bg-navy-50">
+          className="nodrag nopan no-exportar absolute left-0 top-full mt-2 flex h-11 w-40 items-center justify-center gap-1 rounded-md border-2 border-dashed border-navy/60 bg-white text-[13px] font-bold text-navy shadow-sm active:bg-navy-50">
           + Departamento
         </button>
       )}
@@ -405,11 +406,13 @@ function PanelFlecha({ c, piezas, editable, onCambiar, onCerrar, onBorrar }: {
 // ---------------------------------------------------------------- tablero
 function Tablero({ id }: { id: string }) {
   const { can } = useAuth();
-  const editable = can("editor");
   const qc = useQueryClient();
   const rf = useReactFlow();
   const [params, setParams] = useSearchParams();
   const q = useQuery({ queryKey: ["flujo", id], queryFn: () => get(`/flujos/${id}/`), refetchInterval: 6000 });
+  // editor de la empresa y, si el departamento tiene editores asignados, uno de ellos
+  const editable = can("editor") && (q.data as any)?.puede_editar !== false;
+  const recorre = editable || (can("calidad") && !can("editor"));  // Calidad documenta en piso en cualquier departamento
   // placeholderData: mientras se recalculan las métricas se queda la versión anterior (si no, el panel derecho parpadea)
   const met = useQuery({ queryKey: ["metricas", id, q.dataUpdatedAt], queryFn: () => get(`/flujos/${id}/metricas/`), enabled: !!q.data, placeholderData: (x) => x });
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<any>>([]);
@@ -797,7 +800,8 @@ function Tablero({ id }: { id: string }) {
         {oficial.data && <EstadoOficial o={oficial.data} editable={editable} onPublicar={() => setPublicar(true)} documento={`/flujo/${id}/documento`} />}
         <Link className="btn btn-sm hidden lg:inline-flex" to={`/flujo/${id}/hoja`} title="Hoja de proceso (símbolos ASME, VA/NNVA/NVA)" aria-label="Hoja de proceso"><ListOrdered size={14} /> Hoja de proceso</Link>
         <Link className="btn btn-sm hidden lg:inline-flex" to={`/flujo/${id}/documento`} title="Procedimiento listo para imprimir o guardar en PDF" aria-label="Documento"><FileText size={14} /> Procedimiento</Link>
-        {editable && <Link className="btn btn-sm btn-primary" to={`/flujo/${id}/recorrido`} title="Armar el flujo recorriendo el piso: paso, símbolo, tiempo, valor y fotos" aria-label="Recorrido"><Footprints size={14} /><span className="hidden sm:inline"> Recorrido</span></Link>}
+        <Exportar flujoId={id} codigo={flujo.codigo_efectivo} nombre={flujo.nombre} puedePublicar={can("owner") && editable && !(flujo.ruta || []).length} />
+        {recorre && <Link className="btn btn-sm btn-primary" to={`/flujo/${id}/recorrido`} title="Armar el flujo recorriendo el piso: paso, símbolo, tiempo, valor y fotos" aria-label="Recorrido"><Footprints size={14} /><span className="hidden sm:inline"> Recorrido</span></Link>}
         {FASE2 && <button className={`btn btn-sm ${calidad ? "border-red-700 bg-red-50 text-red-800" : ""}`} onClick={() => setCalidad((v) => !v)}
           title="Vista de calidad: problemas y mejoras por paso" aria-label="Calidad" aria-pressed={calidad}><ShieldAlert size={14} /><span className="hidden sm:inline"> Calidad</span></button>}
         <button className={`btn btn-sm hidden lg:inline-flex ${verAnalisis ? "border-navy text-navy" : ""}`} onClick={() => setVerAnalisis((v) => !v)} title="Métricas del flujo" aria-label="Análisis"><BarChart3 size={14} /> Análisis</button>

@@ -10,7 +10,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -22,7 +22,8 @@ from apps.accounts.models import Profile, Role
 from apps.audit import service as audit
 
 from .context import fijar_empresa
-from .models import Invitation, Membership, Organization, TokenPersonal
+from .auth import sin_agentes
+from .models import CodigoInvitacion, Invitation, Membership, Organization, TokenPersonal
 
 User = get_user_model()
 SAL_VERIFICAR = "plexo-verificar-correo"
@@ -77,12 +78,15 @@ def signup(request):
     email = (request.data.get("email") or "").strip().lower()
     password = request.data.get("password") or ""
     empresa = (request.data.get("company") or "").strip()
+    cod = CodigoInvitacion.buscar(request.data.get("codigo")) if request.data.get("codigo") else None
+    if request.data.get("codigo") and (not cod or not cod.vigente):
+        return Response({"codigo": "El código no existe, ya venció o lo revocaron."}, status=400)
     errores = {}
     if not nombre:
         errores["name"] = "Escribe tu nombre."
     if "@" not in email or len(email) > 150:
         errores["email"] = "Escribe un correo válido."
-    if not empresa:
+    if not empresa and not cod:
         errores["company"] = "Escribe el nombre de tu empresa."
     if not errores:
         try:
@@ -105,9 +109,16 @@ def signup(request):
         user = User(username=email, email=email, first_name=nombre, is_active=sin_verificar)
         user.set_password(password)
         user.save()
-        org = Organization.crear(empresa, user)
-        Membership.objects.create(organization=org, user=user, role=Role.ADMIN)
-        Profile.objects.filter(user=user).update(active_org=org, role=Role.ADMIN)
+        if cod:  # se une a la empresa del código con su rol, en vez de crear una propia
+            org = cod.organization
+            Membership.objects.create(organization=org, user=user, role=cod.role)
+            Profile.objects.filter(user=user).update(active_org=org, role=cod.role)
+            CodigoInvitacion.objects.filter(pk=cod.pk).update(usos=models.F("usos") + 1)
+            empresa = org.name
+        else:
+            org = Organization.crear(empresa, user)
+            Membership.objects.create(organization=org, user=user, role=Role.ADMIN)
+            Profile.objects.filter(user=user).update(active_org=org, role=Role.ADMIN)
     if sin_verificar:
         audit.log("signup", user, user=user, changes={"empresa": empresa, "verificacion": "desactivada"})
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
@@ -134,10 +145,11 @@ def verify(request):
     user = User.objects.filter(pk=pk).first()
     if not user:
         return Response({"detail": "Enlace no válido."}, status=400)
-    if not user.is_active:
-        user.is_active = True
-        user.save(update_fields=["is_active"])
-        audit.log("email_verified", user, user=user)
+    if user.is_active:  # ya activada: el enlace no vuelve a servir para entrar (no es un enlace de acceso)
+        return Response({"detail": "Tu cuenta ya está activa. Entra con tu correo y contraseña.", "login": True}, status=409)
+    user.is_active = True
+    user.save(update_fields=["is_active"])
+    audit.log("email_verified", user, user=user)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     _activar(request, user)
     return Response(_me(request, user))
@@ -148,6 +160,8 @@ def verify(request):
 @permission_classes([IsAuthenticated])
 def organizations(request):
     """GET: mis empresas. POST {name}: crear otra empresa (quedo como administrador y la activo)."""
+    if request.method == "POST":
+        sin_agentes(request, "crear empresas")
     if request.method == "POST":
         nombre = (request.data.get("name") or "").strip()
         if not nombre:
@@ -175,6 +189,8 @@ def switch(request):
 @permission_classes([IsAuthenticated])
 def current(request):
     """La empresa activa: nombre, miembros e invitaciones pendientes (estas últimas solo para administradores)."""
+    if request.method == "PATCH":
+        sin_agentes(request, "cambiar los datos de la empresa")
     org = getattr(request, "organization", None)
     if org is None:
         return Response({"detail": "No tienes empresa activa."}, status=404)
@@ -203,9 +219,17 @@ def current(request):
                 setattr(org, k, v)
             org.save(update_fields=list(cambios))
             audit.log("escalamiento_cambiado", org, user=request.user, changes=cambios, object_repr=org.name)
+    from apps.lienzo.models import Departamento
+
+    deps = {}
+    for d in Departamento.objects.filter(organization=org).prefetch_related("editores"):
+        for u in d.editores.all():
+            deps.setdefault(u.id, []).append({"id": d.id, "nombre": d.nombre, "color": d.color})
     miembros = [{"user_id": m.user_id, "name": m.user.get_full_name() or m.user.username, "email": m.user.email,
-                 "role": m.role, "escala": m.escala, "since": m.created_at}
-                for m in org.memberships.select_related("user").order_by("created_at")]
+                 "role": m.role, "escala": m.escala, "since": m.created_at, "belt": m.belt,
+                 "job_title": getattr(getattr(m.user, "profile", None), "job_title", ""),
+                 "departamentos": deps.get(m.user_id, []), "ultimo_acceso": m.user.last_login}
+                for m in org.memberships.select_related("user", "user__profile").order_by("created_at")]
     data = {"id": org.id, "name": org.name, "members": miembros, "my_role": request.membership.role,
             "escalar_1_min": org.escalar_1_min, "escalar_2_min": org.escalar_2_min, "respuesta_horas": org.respuesta_horas}
     if _es_admin(request):
@@ -218,6 +242,7 @@ def current(request):
 @permission_classes([IsAuthenticated])
 def member(request, user_id):
     """Cambiar el rol de un miembro o quitarlo de la empresa (no se borra su cuenta)."""
+    sin_agentes(request, "cambiar roles ni quitar personas")
     if not _es_admin(request):
         return Response({"detail": "Solo un administrador puede hacer esto."}, status=403)
     org = request.organization
@@ -231,6 +256,16 @@ def member(request, user_id):
         audit.log("member_removed", m.user, changes={"email": m.user.email})
         m.delete()
         return Response(status=204)
+    if "belt" in request.data and "role" not in request.data:  # cinta en ESTA empresa (Black Belt aprueba revisiones)
+        from apps.accounts.models import Belt
+
+        belt = request.data.get("belt") or ""
+        if belt not in ("", *Belt.values):
+            return Response({"belt": "Cinta no válida."}, status=400)
+        audit.log("member_belt_changed", m.user, changes={"belt": {"from": m.belt, "to": belt}})
+        m.belt = belt
+        m.save(update_fields=["belt"])
+        return Response({"ok": True})
     if "escala" in request.data and "role" not in request.data:  # a quién le llegan los escalamientos
         try:
             esc = int(request.data["escala"])
@@ -257,6 +292,7 @@ def member(request, user_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def invite(request):
+    sin_agentes(request, "invitar personas")
     if not _es_admin(request):
         return Response({"detail": "Solo un administrador puede invitar."}, status=403)
     email = (request.data.get("email") or "").strip().lower()
@@ -280,6 +316,7 @@ def invite(request):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def revoke(request, pk):
+    sin_agentes(request, "cancelar invitaciones")
     if not _es_admin(request):
         return Response({"detail": "Solo un administrador puede cancelar invitaciones."}, status=403)
     n, _ = Invitation.objects.filter(pk=pk, organization=request.organization, accepted_at__isnull=True).delete()
@@ -302,6 +339,7 @@ def invitation_info(request, token):
 def invitation_accept(request, token):
     """Con sesión: el correo de la sesión debe ser el invitado. Sin sesión y sin cuenta: crea la cuenta
     (el enlace ya prueba el correo, no hace falta verificar). Con cuenta pero sin sesión: pide iniciar sesión."""
+    sin_agentes(request, "aceptar invitaciones")
     inv = Invitation.objects.filter(token=token).select_related("organization").first()
     if not inv or not inv.vigente:
         return Response({"detail": "La invitación no existe, ya se usó o venció."}, status=404)
@@ -337,6 +375,8 @@ def invitation_accept(request, token):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def tokens(request):
+    if request.method == "POST":
+        sin_agentes(request, "crear tokens")
     from .models import TokenPersonal
 
     if isinstance(request.auth, TokenPersonal):
@@ -370,6 +410,8 @@ FORMATOS_LOGO = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 def logo(request):
     """GET: el logo de la empresa activa (cualquier miembro). POST (multipart «logo») o DELETE: solo administradores.
     Solo PNG, JPG o WebP de hasta 2 MB (sin SVG: podría llevar código)."""
+    if request.method != "GET":
+        sin_agentes(request, "cambiar el logo")
     from django.http import FileResponse, Http404
     from PIL import Image, UnidentifiedImageError
 
@@ -481,3 +523,78 @@ def google(request):
     _activar(request, user)
     audit.log("signup", user, user=user, changes={"empresa": empresa, "via": "google"})
     return Response({**_me(request, user), "activa": True}, status=201)
+
+
+# ---------------------------------------------------------------- código de invitación (con QR)
+def _codigo_json(c):
+    return {"id": c.id, "codigo": c.codigo, "role": c.role, "expires_at": c.expires_at, "usos": c.usos, "max_usos": c.max_usos,
+            "vigente": c.vigente, "enlace": _enlace(f"/unirse/{c.codigo}")}
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def codigo(request):
+    """Administrador: GET el código vigente; POST {role} crea uno nuevo (el anterior deja de servir); DELETE lo revoca."""
+    if request.method != "GET":
+        sin_agentes(request, "crear ni revocar códigos de invitación")
+    if not _es_admin(request):
+        return Response({"detail": "Solo un administrador maneja el código de invitación."}, status=403)
+    org = request.organization
+    activos = CodigoInvitacion.objects.filter(organization=org, revocado__isnull=True)
+    if request.method == "GET":
+        c = next((x for x in activos if x.vigente), None)
+        return Response(_codigo_json(c) if c else None)
+    activos.update(revocado=timezone.now())
+    if request.method == "DELETE":
+        audit.log("codigo_invitacion_revocado", org, user=request.user, object_repr=org.name)
+        return Response(status=204)
+    role = request.data.get("role") or Role.EDITOR
+    if role not in CodigoInvitacion.ROLES_PERMITIDOS:
+        return Response({"role": "El código solo da rol de editor, calidad o lector. Para administradores usa una invitación por correo."}, status=400)
+    c = CodigoInvitacion.objects.create(organization=org, role=role, creado_por=request.user)
+    audit.log("codigo_invitacion_creado", org, user=request.user, object_repr=org.name, changes={"role": role})
+    return Response(_codigo_json(c), status=201)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def codigo_qr(request):
+    import io
+
+    import segno
+    from django.http import HttpResponse
+
+    if not _es_admin(request):
+        return Response({"detail": "Solo un administrador."}, status=403)
+    c = next((x for x in CodigoInvitacion.objects.filter(organization=request.organization, revocado__isnull=True) if x.vigente), None)
+    if not c:
+        return Response({"detail": "No hay código vigente."}, status=404)
+    buf = io.BytesIO()
+    segno.make(_enlace(f"/unirse/{c.codigo}"), error="m").save(buf, kind="svg", scale=6, border=2, xmldecl=False, svgns=True)
+    r = HttpResponse(buf.getvalue(), content_type="image/svg+xml")
+    r["Cache-Control"] = "no-store"
+    r["X-Content-Type-Options"] = "nosniff"
+    return r
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+@throttle_classes([RegistroThrottle])
+def unirse(request, texto):
+    """GET: a qué empresa lleva el código (para confirmar). POST (con sesión): entrar a esa empresa con el rol del código."""
+    c = CodigoInvitacion.buscar(texto)
+    if not c or not c.vigente:
+        return Response({"detail": "El código no existe, ya venció o lo revocaron. Pide uno nuevo."}, status=404)
+    if request.method == "GET":
+        return Response({"organization": c.organization.name, "role": c.role, "expires_at": c.expires_at})
+    sin_agentes(request, "unirse a empresas")
+    if not request.user.is_authenticated:
+        return Response({"detail": "Entra o crea tu cuenta para unirte.", "login": True}, status=401)
+    with transaction.atomic():
+        m, nuevo = Membership.objects.get_or_create(organization=c.organization, user=request.user, defaults={"role": c.role})
+        if nuevo:
+            CodigoInvitacion.objects.filter(pk=c.pk).update(usos=models.F("usos") + 1)
+    if nuevo:
+        audit.log("unido_con_codigo", c.organization, user=request.user, object_repr=c.organization.name, changes={"role": c.role})
+    _activar(request, request.user, c.organization)
+    return Response({**_me(request, request.user), "nuevo": nuevo})

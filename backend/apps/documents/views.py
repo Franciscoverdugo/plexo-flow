@@ -17,6 +17,7 @@ from apps.processes.views import can_manage_process
 
 from .models import Document, DocumentVersion
 from .serializers import DocumentSerializer, DocumentVersionSerializer
+from apps.orgs.auth import sin_agentes
 
 ALLOWED_EXT = {"pdf", "docx", "doc", "xlsx", "xls", "pptx", "png", "jpg", "jpeg", "txt", "md", "vsdx"}
 
@@ -79,6 +80,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path=r"versions/(?P<version_id>\d+)/approve")
     @transaction.atomic
     def approve(self, request, pk=None, version_id=None):
+        sin_agentes(request, "aprobar documentos")
         d = self.get_object()
         if not can_manage_process(request.user, d.process):
             raise PermissionDenied("Solo el dueño del proceso o un administrador pueden aprobar documentos.")

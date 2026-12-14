@@ -70,3 +70,22 @@ export function qs(params: Record<string, any>) {
   const s = u.toString();
   return s ? `?${s}` : "";
 }
+
+/** Descarga un archivo que genera el servidor (POST con formulario), p. ej. el Word del procedimiento. */
+export async function descargar(path: string, form: FormData, nombre: string) {
+  await ensureCsrf();
+  const r = await fetch(`${API}${path}`, { method: "POST", body: form, credentials: "same-origin", headers: { "X-CSRFToken": decodeURIComponent(cookie(CSRF)) } });
+  if (!r.ok) {
+    const ct = r.headers.get("content-type") || "";
+    throw new ApiError(r.status, ct.includes("json") ? await r.json() : await r.text());
+  }
+  const cd = r.headers.get("content-disposition") || "";
+  guardarBlob(await r.blob(), /filename="([^"]+)"/.exec(cd)?.[1] || nombre);
+}
+
+export function guardarBlob(b: Blob, nombre: string) {
+  const u = URL.createObjectURL(b);
+  const a = document.createElement("a");
+  a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 4000);
+}

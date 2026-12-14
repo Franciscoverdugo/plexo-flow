@@ -2,7 +2,7 @@ import calendar
 import json
 from datetime import date
 
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -17,9 +17,12 @@ from apps.accounts.models import Role
 from apps.audit import service as audit
 
 from . import analisis, plantillas
+from apps.orgs.auth import sin_agentes
+
 from .lote import ErrorLote, aplicar
-from .models import Carril, Conexion, Flujo, FlujoRevision, Nodo
-from .serializers import (CarrilSerializer, ConexionSerializer, FlujoResumenSerializer, FlujoRevisionDetalleSerializer,
+from .permisos import exigir_edicion, puede_editar
+from .models import Carril, Conexion, Departamento, Flujo, FlujoRevision, Nodo, abreviar_area
+from .serializers import (CarrilSerializer, ConexionSerializer, DepartamentoSerializer, FlujoResumenSerializer, FlujoRevisionDetalleSerializer,
                           FlujoRevisionSerializer, FlujoSerializer, NodoSerializer)
 
 
@@ -33,14 +36,17 @@ class FlujoViewSet(viewsets.ModelViewSet):
         return FlujoResumenSerializer if self.action == "list" else FlujoSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset().prefetch_related("nodos__fotos", "nodos__reportado_por", "conexiones", "carriles", "revisiones")
+        qs = (super().get_queryset().select_related("departamento", "responsable")
+              .prefetch_related("nodos__fotos", "nodos__reportado_por", "conexiones", "carriles", "revisiones", "departamento__editores"))
         if self.action == "list" and self.request.query_params.get("todos") != "1":
             qs = qs.filter(padre__isnull=True)  # la lista principal muestra procesos; los subprocesos se abren desde su caja
         return qs
 
-    def _editor(self, request):
+    def _editor(self, request, f=None):
         if not has_role(request.user, Role.EDITOR):
             raise PermissionDenied("Necesitas rol de editor.")
+        if f is not None:
+            exigir_edicion(request.user, f)
 
     @action(detail=True, methods=["get", "post"])
     def revisiones(self, request, pk=None):
@@ -48,7 +54,7 @@ class FlujoViewSet(viewsets.ModelViewSet):
         f = self.get_object()
         if request.method == "GET":
             return Response(FlujoRevisionSerializer(f.revisiones.select_related("elaborado_por", "revisado_por", "aprobado_por"), many=True).data)
-        self._editor(request)
+        self._editor(request, f)
         cambio = (request.data.get("descripcion_cambio") or "").strip()
         if not cambio:
             return Response({"descripcion_cambio": "Describe qué cambió en esta revisión."}, status=400)
@@ -76,8 +82,8 @@ class FlujoViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def acomodar(self, request, pk=None):
-        self._editor(request)
         f = self.get_object()
+        self._editor(request, f)
         n = analisis.acomodar(f)
         f.save(update_fields=["updated_at"])
         audit.log("flujo_acomodado", f, object_repr=f.nombre)
@@ -86,8 +92,8 @@ class FlujoViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def lote(self, request, pk=None):
         """Varios cambios a la vez (todo o nada). Body: {"ops": [...], "preview": false, "acomodar": null}."""
-        self._editor(request)
         f = self.get_object()
+        self._editor(request, f)
         try:
             r = aplicar(f, request.data.get("ops"), preview=bool(request.data.get("preview")),
                         acomodar_al_final=request.data.get("acomodar"))
@@ -101,8 +107,9 @@ class FlujoViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def encarrilar(self, request, pk=None):
         """Mete cada figura en su carril y su celda (se llama al abrir el flujo si algo quedó fuera)."""
-        self._editor(request)
         f = self.get_object()
+        if not puede_editar(request.user, f):  # se llama al abrir: quien no edita solo lo ve
+            return Response({"movidos": 0})
         n = analisis.encarrilar(f)
         if n:
             audit.log("flujo_encarrilado", f, user=request.user, object_repr=f"{f.nombre} · {n} piezas")
@@ -122,11 +129,60 @@ class FlujoViewSet(viewsets.ModelViewSet):
         return Response(FlujoSerializer(f).data, status=201)
 
     def perform_create(self, serializer):
+        dep = serializer.validated_data.get("departamento")
+        if dep is not None:
+            exigir_edicion(self.request.user, Flujo(departamento=dep))
         f = serializer.save(creado_por=self.request.user)
         audit.log("flujo_creado", f, object_repr=f.nombre)
 
+    def perform_update(self, serializer):
+        exigir_edicion(self.request.user, serializer.instance)
+        if "departamento" in serializer.validated_data and serializer.validated_data["departamento"] is not None:
+            exigir_edicion(self.request.user, Flujo(departamento=serializer.validated_data["departamento"]))  # no lo mandes a donde no editas
+        f = serializer.save()
+        if f.padre_id is None and "departamento" in serializer.validated_data:
+            # sus subprocesos viven en el mismo departamento
+            Flujo.objects.filter(padre__flujo=f).update(departamento=f.departamento, area=f.area)
+
     def perform_destroy(self, instance):
+        exigir_edicion(self.request.user, instance)
         audit.log("flujo_borrado", instance, object_repr=instance.nombre)
+        instance.delete()
+
+
+class DepartamentoViewSet(viewsets.ModelViewSet):
+    """Departamentos de la empresa. Lectura: cualquier miembro. Crear, cambiar y borrar: dueño o administrador."""
+
+    serializer_class = DepartamentoSerializer
+    write_role = Role.OWNER
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            sin_agentes(request, "cambiar departamentos ni permisos")
+
+    def get_queryset(self):
+        from django.db.models import Count, Q
+
+        return (Departamento.objects.all().prefetch_related("editores")
+                .annotate(n_flujos=Count("flujos", filter=Q(flujos__padre__isnull=True))))
+
+    def perform_create(self, serializer):
+        nombre = serializer.validated_data["nombre"]
+        d = serializer.save(codigo=serializer.validated_data.get("codigo") or abreviar_area(nombre))
+        audit.log("departamento_creado", d, object_repr=d.nombre)
+
+    def perform_update(self, serializer):
+        antes = serializer.instance.nombre
+        d = serializer.save()
+        if d.nombre != antes:
+            Flujo.objects.filter(departamento=d).update(area=d.nombre)  # el código no cambia: la abreviatura quedó guardada
+        audit.log("departamento_cambiado", d, object_repr=d.nombre)
+
+    def perform_destroy(self, instance):
+        if Flujo.objects.filter(departamento=instance).exists():
+            raise ValidationError({"detail": "Este departamento tiene flujos. Muévelos a otro antes de borrarlo."})
+        audit.log("departamento_borrado", instance, object_repr=instance.nombre)
         instance.delete()
 
 
@@ -140,7 +196,13 @@ class _PiezaViewSet(viewsets.ModelViewSet):
 
         sincronizar_padre(Flujo.objects.filter(pk=obj.flujo_id).first())  # si es subproceso, el tiempo sube a su caja
 
+    def _exigir(self, flujo, tipo=None):
+        if tipo in (Nodo.Tipo.PROBLEMA, Nodo.Tipo.KAIZEN):
+            return  # findings y Kaizen: Calidad los registra en cualquier departamento
+        exigir_edicion(self.request.user, flujo)
+
     def perform_destroy(self, instance):
+        self._exigir(instance.flujo, getattr(instance, "tipo", None))
         fid = instance.flujo_id
         instance.delete()
         from .subprocesos import sincronizar_padre
@@ -148,9 +210,11 @@ class _PiezaViewSet(viewsets.ModelViewSet):
         sincronizar_padre(Flujo.objects.filter(pk=fid).first())
 
     def perform_create(self, serializer):
+        self._exigir(serializer.validated_data["flujo"])
         self._tocar(serializer.save())
 
     def perform_update(self, serializer):
+        self._exigir(serializer.instance.flujo)
         self._tocar(serializer.save())
 
 
@@ -173,6 +237,7 @@ class NodoViewSet(_PiezaViewSet):
     def perform_create(self, serializer):
         tipo = serializer.validated_data.get("tipo", Nodo.Tipo.PASO)
         self._limitar(tipo_nuevo=tipo)
+        self._exigir(serializer.validated_data["flujo"], tipo)
         extra = {"creado_por": self.request.user}
         if tipo in self.SOLO_CALIDAD:  # queda ligado a la versión oficial vigente en que se registró
             vig = FlujoRevision.objects.filter(flujo=serializer.validated_data["flujo"], estado=FlujoRevision.Estado.APROBADA).order_by("-numero").first()
@@ -182,6 +247,7 @@ class NodoViewSet(_PiezaViewSet):
     def perform_update(self, serializer):
         n = serializer.instance
         self._limitar(tipo_actual=n.tipo, tipo_nuevo=serializer.validated_data.get("tipo"))
+        self._exigir(n.flujo, n.tipo if serializer.validated_data.get("tipo", n.tipo) == n.tipo else None)
         nuevo = serializer.validated_data.get("estado")
         extra = {}
         if n.tipo in self.SOLO_CALIDAD and nuevo == "resuelto" and n.estado != "resuelto":
@@ -189,8 +255,8 @@ class NodoViewSet(_PiezaViewSet):
             comentario = (serializer.validated_data.get("resultado", n.resultado) or "").strip()
             if not comentario:
                 raise ValidationError({"resultado": "Escribe un comentario de cierre: qué se hizo y cómo quedó."})
-            if not n.fotos.exists():
-                raise ValidationError({"evidencia": "Agrega evidencia (foto o video) antes de cerrarlo."})
+            if not n.fotos.filter(despues=True).exists():
+                raise ValidationError({"evidencia": "Agrega evidencia del DESPUÉS (foto o video); la del reporte no cuenta."})
             extra["resuelto_por"] = self.request.user
         elif nuevo and nuevo != "resuelto" and n.estado == "resuelto":
             extra["resuelto_por"] = None
@@ -212,6 +278,7 @@ class CarrilViewSet(_PiezaViewSet):
 
     def perform_create(self, serializer):
         flujo = serializer.validated_data["flujo"]
+        self._exigir(flujo)
         ultimo = flujo.carriles.order_by("-orden").first()
         extra = {} if "y" in self.request.data else {"y": (ultimo.y + ultimo.alto) if ultimo else 0, "orden": (ultimo.orden + 1) if ultimo else 0}
         if "alto" not in self.request.data:
@@ -224,6 +291,7 @@ class CarrilViewSet(_PiezaViewSet):
         if not has_role(request.user, Role.EDITOR):
             raise PermissionDenied("Necesitas rol de editor.")
         c = self.get_object()
+        exigir_edicion(request.user, c.flujo)
         try:
             d = int(request.data.get("direccion", 0))
         except (TypeError, ValueError):
@@ -261,6 +329,7 @@ class CarrilViewSet(_PiezaViewSet):
         if not has_role(request.user, Role.EDITOR):
             raise PermissionDenied("Necesitas rol de editor.")
         c = self.get_object()
+        exigir_edicion(request.user, c.flujo)
         try:
             cambio = int(request.data.get("cambio", 1))
         except (TypeError, ValueError):
@@ -323,6 +392,22 @@ class FlujoRevisionViewSet(viewsets.ReadOnlyModelViewSet):
     def get_serializer_class(self):
         return FlujoRevisionDetalleSerializer if self.action == "retrieve" else FlujoRevisionSerializer
 
+    def _otra_persona(self, request, r, quien, rol_txt):
+        """Quien elaboró no firma su propia revisión, salvo que en la empresa no haya nadie más que pueda hacerlo."""
+        if quien != request.user.pk:
+            return
+        from apps.accounts.models import REVIEWER_BELTS
+        from apps.orgs.models import Membership
+
+        org = r.flujo.organization_id
+        otros = Membership.objects.filter(organization_id=org).exclude(user=request.user)
+        if rol_txt == "aprobar":
+            otros = otros.filter(models.Q(role=Role.ADMIN) | models.Q(belt__in=list(REVIEWER_BELTS)))
+        else:
+            otros = otros.filter(role__in=[Role.EDITOR, Role.OWNER, Role.ADMIN])
+        if otros.exists():
+            raise PermissionDenied(f"Tú elaboraste esta revisión: que la {'apruebe' if rol_txt == 'aprobar' else 'revise'} otra persona.")
+
     def _pendiente(self):
         r = self.get_object()
         if r.estado != FlujoRevision.Estado.EN_REVISION:
@@ -331,9 +416,11 @@ class FlujoRevisionViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def revisar(self, request, pk=None):
+        sin_agentes(request, "firmar como revisor")
         if not has_role(request.user, Role.EDITOR):
             raise PermissionDenied("Necesitas rol de editor para revisar.")
         r = self._pendiente()
+        self._otra_persona(request, r, r.elaborado_por_id, "revisar")
         require_signature(request)
         r.revisado_por, r.revisado_en = request.user, timezone.now()
         r.comentario = (request.data.get("comentario") or "").strip()
@@ -343,6 +430,7 @@ class FlujoRevisionViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def aprobar(self, request, pk=None):
+        sin_agentes(request, "aprobar ni publicar la versión oficial")
         from apps.accounts.models import is_ci_reviewer
 
         if not is_ci_reviewer(request.user):  # Black Belt o Master Black Belt (cinta en el perfil) o administrador
@@ -350,6 +438,7 @@ class FlujoRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         r = self._pendiente()
         if not r.revisado_por_id:
             return Response({"detail": "Primero debe revisarse (alguien con rol de editor o más firma la revisión)."}, status=400)
+        self._otra_persona(request, r, r.elaborado_por_id, "aprobar")
         require_signature(request)
         hoy = timezone.localdate()
         with transaction.atomic():
@@ -364,8 +453,11 @@ class FlujoRevisionViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"])
     def rechazar(self, request, pk=None):
-        if not has_role(request.user, Role.OWNER):
-            raise PermissionDenied("Solo el dueño de proceso o un administrador puede rechazar.")
+        sin_agentes(request, "rechazar revisiones")
+        from apps.accounts.models import is_ci_reviewer
+
+        if not is_ci_reviewer(request.user):  # la misma regla que aprobar: Black Belt / Master de esta empresa o administrador
+            raise PermissionDenied("Solo un Black Belt o un administrador rechaza el flujo oficial.")
         r = self._pendiente()
         motivo = (request.data.get("comentario") or "").strip()
         if not motivo:

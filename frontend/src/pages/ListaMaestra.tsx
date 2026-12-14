@@ -20,6 +20,17 @@ export default function ListaMaestra() {
   const [todos, setTodos] = useState(false);
   const filas = (q.data || []).filter((x) => todos || x.estado === "Vigente");
   const hoy = new Date().toISOString().slice(0, 10);
+  // agrupada por departamento (el servidor ya la manda en ese orden)
+  const grupos: { dep: any; filas: any[] }[] = [];
+  for (const x of filas) {
+    const k = x.departamento?.id ?? null;
+    if (!grupos.length || (grupos[grupos.length - 1].dep?.id ?? null) !== k) grupos.push({ dep: x.departamento, filas: [] });
+    grupos[grupos.length - 1].filas.push(x);
+  }
+  const Cabeza = ({ dep, n }: { dep: any; n: number }) => (
+    <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: dep?.color || "#94a3b8" }} />
+      <b>{dep?.nombre || "Sin departamento"}</b><span className="font-normal text-slate-500">· {n} documento(s)</span></span>
+  );
   return (
     <div className="mx-auto max-w-6xl space-y-3 p-3 sm:p-5 print:max-w-none print:p-0">
       <style>{`@page { size: 11in 8.5in; margin: 1.4cm; }`}</style>
@@ -48,16 +59,16 @@ export default function ListaMaestra() {
       <div className="hidden overflow-x-auto rounded-lg border border-slate-300 bg-white md:block print:block print:border-0">
         <table className="w-full border-collapse text-[12.5px] print:text-[10px]">
           <thead><tr className="bg-slate-100 text-left">
-            {["Código", "Documento", "Tipo", "Área", "Responsable", "Versión", "Estado", "Vigente desde", "Revisar antes de", "Abrir"].map((h) => <th key={h} className="border-b border-slate-300 px-2.5 py-2 font-semibold">{h}</th>)}
+            {["Código", "Documento", "Tipo", "Responsable", "Versión", "Estado", "Vigente desde", "Revisar antes de", "Abrir"].map((h) => <th key={h} className="border-b border-slate-300 px-2.5 py-2 font-semibold">{h}</th>)}
           </tr></thead>
-          <tbody>
-            {filas.map((x) => (
+          {grupos.map((g) => (<tbody key={g.dep?.id ?? "sin"}>
+            <tr className="bg-slate-50"><td colSpan={9} className="border-b border-slate-300 px-2.5 py-1.5 text-[12.5px]"><Cabeza dep={g.dep} n={g.filas.length} /></td></tr>
+            {g.filas.map((x) => (
               <tr key={`${x.id}-${x.tipo}`} className="cursor-pointer border-b border-slate-200 align-top hover:bg-navy-50" onClick={() => nav(x.url)} title="Abrir el documento">
                 <td className="whitespace-nowrap px-2.5 py-2 font-mono font-semibold">{x.codigo}</td>
                 <td className="px-2.5 py-2"><b>{x.nombre}</b>{x.padre && <div className="text-[11.5px] text-slate-500">Subproceso de {x.padre.codigo} · {x.padre.paso}</div>}</td>
                 <td className="px-2.5 py-2">{x.tipo}</td>
-                <td className="px-2.5 py-2">{x.area || "—"}</td>
-                <td className="px-2.5 py-2">{x.dueno || "—"}</td>
+                <td className="px-2.5 py-2">{x.responsable || x.dueno || "—"}{x.responsable && x.dueno ? <div className="text-[11px] text-slate-500">{x.dueno}</div> : null}</td>
                 <td className="whitespace-nowrap px-2.5 py-2">{x.revision ? rev2(x.revision) : "—"}{x.en_revision ? <div className="text-[11px] text-amber-700">{rev2(x.en_revision)} en revisión</div> : null}</td>
                 <td className="px-2.5 py-2"><span className={`whitespace-nowrap rounded-full border-2 px-2 text-[11.5px] font-bold ${TONO[x.estado]}`}>{x.estado}</span></td>
                 <td className="whitespace-nowrap px-2.5 py-2">{x.vigente_desde ? date(x.vigente_desde) : "—"}</td>
@@ -70,12 +81,12 @@ export default function ListaMaestra() {
                 </td>
               </tr>
             ))}
-          </tbody>
+          </tbody>))}
         </table>
       </div>
       {/* Celular: tarjetas */}
       <ul className="space-y-2 md:hidden print:hidden">
-        {filas.map((x) => (
+        {grupos.flatMap((g) => [<li key={`g-${g.dep?.id ?? "sin"}`} className="px-1 pt-2 text-[13px]"><Cabeza dep={g.dep} n={g.filas.length} /></li>, ...g.filas.map((x) => (
           <li key={`${x.id}-${x.tipo}`}>
             <div className="rounded-lg border border-slate-300 bg-white">
             <Link to={x.url} className="block p-3">
@@ -90,7 +101,7 @@ export default function ListaMaestra() {
             </div>
             </div>
           </li>
-        ))}
+        ))])}
       </ul>
       <p className="text-[11px] text-slate-500">Toda copia impresa es no controlada. La versión vigente de cada documento es la revisión aprobada en Plexo Flow.</p>
     </div>

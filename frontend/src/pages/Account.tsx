@@ -1,3 +1,4 @@
+import { SelectorIdioma, useI18n } from "../lib/i18n";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import { BELTS, copiar, dateTime, ROLES } from "../lib/format";
 import { Card, ErrorText, Field, Page } from "../components/ui";
 
 export default function Account() {
+  const { t } = useI18n();
   const { me } = useAuth();
   const [f, setF] = useState({ current_password: "", new_password: "", confirm: "" });
   const [err, setErr] = useState<any>(null);
@@ -39,6 +41,12 @@ export default function Account() {
           </div>
         </Card>
       </div>
+      <Card title="Idioma · Language" className="mt-4">
+        <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-600">
+          <SelectorIdioma />
+          <span>{t("La app y los documentos que generes (procedimientos, hojas de proceso, IT) en tu idioma.", "The app and the documents you generate (procedures, process sheets, work instructions) in your language.")}</span>
+        </div>
+      </Card>
       <Card title="Conectar Claude" className="mt-4">
         <p className="text-[13px] text-slate-600">Usa Claude para crear y analizar flujos con lenguaje natural (servidor MCP de Plexo Flow).</p>
         <Link to="/claude" className="btn btn-sm mt-2">Configurar Conectar Claude</Link>

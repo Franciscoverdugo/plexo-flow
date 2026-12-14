@@ -4,7 +4,12 @@ El servidor MCP de Plexo Consulting deja que Claude lea y edite tus flujos del *
 listar empresas y flujos, leer un flujo, crear flujos, agregar / editar / borrar pasos, conectar y desconectar,
 anotar problemas y documentos, y listar problemas.
 
-Claude solo ve las empresas donde eres miembro y con tu rol en cada una (un lector no puede editar).
+Claude solo ve las empresas donde eres miembro y con tu rol en cada una (un lector no puede editar), y solo edita
+los flujos de los departamentos donde tú puedes editar.
+
+**Lo que un agente nunca puede hacer** (el servidor lo rechaza aunque el token sea de un administrador): firmar como
+revisor, aprobar o publicar una versión oficial, rechazar revisiones, invitar o quitar personas, cambiar roles,
+departamentos o permisos, crear empresas o tokens y cambiar contraseñas. Eso lo hace la persona en la app.
 
 ## 1. Crea tu token
 En la app: **Mi cuenta → Tokens para Claude → Crear token**. Se muestra una sola vez; cópialo.

@@ -66,7 +66,8 @@ def login_view(request):
     if profile and profile.locked_until and profile.locked_until > now:
         mins = int((profile.locked_until - now).total_seconds() // 60) + 1
         audit.log("login_blocked", user_obj, user=user_obj, object_repr=username)
-        return Response({"detail": f"La cuenta se bloqueó por demasiados intentos fallidos. Intenta de nuevo en {mins} min."}, status=423)
+        # misma respuesta que una contraseña incorrecta: no revela qué cuentas existen
+        return Response({"detail": f"Usuario o contraseña incorrectos. Si fallaste varias veces, espera {mins} min."}, status=400)
     user = authenticate(request, username=user_obj.username if user_obj else username, password=password)
     if user is None:
         if profile:
@@ -98,6 +99,9 @@ def logout_view(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def change_password(request):
+    from apps.orgs.auth import sin_agentes
+
+    sin_agentes(request, "cambiar contraseñas")
     user = request.user
     # quien entra solo con Google (sin contraseña) puede fijar una sin «actual»
     if user.has_usable_password() and not user.check_password(request.data.get("current_password") or ""):
@@ -138,6 +142,13 @@ class UserViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdminRole]
     http_method_names = ["get", "post", "patch"]
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            from apps.orgs.auth import sin_agentes
+
+            sin_agentes(request, "administrar usuarios")
+
     def perform_create(self, serializer):
         user = serializer.save()
         audit.log("user_created", user, changes={"role": self.request.data.get("role", "viewer")})
@@ -163,3 +174,14 @@ class UserDirectoryViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return miembros(self.request, super().get_queryset())
     read_role = Role.VIEWER
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def idioma(request):
+    """{"idioma": "es" | "en" | ""}: idioma de la app y de los documentos de esta persona."""
+    v = (request.data.get("idioma") or "").strip().lower()
+    if v not in ("", "es", "en"):
+        return Response({"idioma": "Usa es o en."}, status=400)
+    Profile.objects.filter(user=request.user).update(idioma=v)
+    return Response({"idioma": v})

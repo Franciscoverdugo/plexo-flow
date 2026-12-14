@@ -1,10 +1,11 @@
 import { createContext, Suspense, useContext, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, AlertTriangle, Bot, BarChart3, Shapes, Building2, ClipboardCheck, FileText, GitBranch, History, ListChecks, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Database, Menu, X, Target, Users, UsersRound, Zap, UserCircle, Bell, Inbox } from "lucide-react";
+import { Activity, AlertTriangle, Bot, Globe2, BarChart3, Shapes, Building2, ClipboardCheck, FileText, GitBranch, History, ListChecks, LogIn, LogOut, PanelLeftClose, PanelLeftOpen, Database, Menu, X, Target, Users, UsersRound, Zap, UserCircle, Bell, Inbox } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { get, post } from "../lib/api";
-import { BELTS, ROLES } from "../lib/format";
+import { BELTS, ROLES, ROLES_EN } from "../lib/format";
+import { SelectorIdioma, useI18n } from "../lib/i18n";
 import { useAncho } from "../lib/pantalla";
 import { FASE2, MEJORA_CONTINUA } from "../lib/fase";
 
@@ -68,6 +69,7 @@ function Campana({ claro = false }: { claro?: boolean }) {
 /** Empresa con la que se trabaja ahora; si la persona está en varias, aquí cambia. */
 function EmpresaActiva() {
   const { me } = useAuth();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const nav = useNavigate();
   const orgs = me.organizations || [];
@@ -80,7 +82,7 @@ function EmpresaActiva() {
   };
   return (
     <div className="border-b border-white/10 px-3 py-2.5">
-      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-navy-100/70"><Building2 size={12} /> Empresa</div>
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-navy-100/70"><Building2 size={12} /> {t("Empresa", "Company")}</div>
       {orgs.length > 1 ? (
         <select className="w-full rounded bg-white/10 px-2 py-1 text-[13px] font-semibold text-white outline-none" value={me.organization.id} onChange={(e) => cambiar(e.target.value)}>
           {orgs.map((o) => <option key={o.id} value={o.id} className="text-slate-800">{o.name}</option>)}
@@ -92,6 +94,7 @@ function EmpresaActiva() {
 
 export default function Layout() {
   const { me, can, logout } = useAuth();
+  const { t, idioma } = useI18n();
   const nav = useNavigate();
   const reviewer = me.is_ci_reviewer || can("owner");
   const queue = useQuery({ queryKey: ["dash-imp", "queue"], queryFn: () => get("/dashboard/improvement/"), enabled: !!me.authenticated && reviewer, staleTime: 60_000 });
@@ -122,7 +125,7 @@ export default function Layout() {
     <div className="flex min-h-full flex-col lg:flex-row">
       {/* Barra superior en celular y tablet */}
       <header className="no-print sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 bg-navy px-2 text-white lg:hidden">
-        <button onClick={() => setAbierto(true)} aria-label="Abrir menú" className="rounded p-2 hover:bg-white/10"><Menu size={20} /></button>
+        <button onClick={() => setAbierto(true)} aria-label={t("Abrir menú", "Open menu")} className="rounded p-2 hover:bg-white/10"><Menu size={20} /></button>
         <div className="brand text-[15px] font-bold">Plexo <span className="text-gold">Flow</span></div>
         {me.organization && <div className="ml-auto max-w-[40%] truncate text-[12px] text-navy-100">{me.organization.name}</div>}
         {FASE2 && me.authenticated && <div className={me.organization ? "" : "ml-auto"}><Campana /></div>}
@@ -133,22 +136,23 @@ export default function Layout() {
           {!collapsed && (
             <div className="flex-1">
               <div className="brand text-[16px] font-bold">Plexo <span className="text-gold">Flow</span></div>
-              <div className="text-[11px] text-navy-100">por Plexo Consulting</div>
+              <div className="text-[11px] text-navy-100">{t("por Plexo Consulting", "by Plexo Consulting")}</div>
             </div>
           )}
           {FASE2 && ancho && !collapsed && me.authenticated && <Campana claro />}
-          <button onClick={toggle} title={collapsed ? "Mostrar menú (Ctrl+B)" : "Ocultar menú (Ctrl+B)"} aria-label={collapsed ? "Mostrar menú" : "Ocultar menú"}
+          <button onClick={toggle} title={collapsed ? t("Mostrar menú (Ctrl+B)", "Show menu (Ctrl+B)") : t("Ocultar menú (Ctrl+B)", "Hide menu (Ctrl+B)")} aria-label={collapsed ? t("Mostrar menú", "Show menu") : t("Ocultar menú", "Hide menu")}
             className="rounded p-1 text-navy-100 hover:bg-white/10 hover:text-white"><ToggleIcon size={18} /></button>
         </div>
         {!collapsed && me.authenticated && <EmpresaActiva />}
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" onClick={(e) => (e.target as HTMLElement).closest("a") && setAbierto(false)}>
           {me.authenticated && (
             <>
-              <Item to="/" icon={Shapes}>Flujos</Item>
-              <Item to="/lista-maestra" icon={FileText}>Documentos oficiales</Item>
+              <Item to="/" icon={Shapes}>{t("Flujos", "Flows")}</Item>
+              <Item to="/lista-maestra" icon={FileText}>{t("Documentos oficiales", "Official documents")}</Item>
               {FASE2 && <Item to="/problemas" icon={AlertTriangle}>Bandeja de calidad</Item>}
               {FASE2 && <Item to="/mis-reportes" icon={Inbox}>Mis reportes</Item>}
-              <Item to="/equipo" icon={UsersRound}>Equipo</Item>
+              <Item to="/equipo" icon={UsersRound}>{t("Equipo", "Team")}</Item>
+              <Item to="/comunidad" icon={Globe2}>{t("Comunidad", "Community")}</Item>
             </>
           )}
           {MEJORA_CONTINUA && (<>
@@ -165,39 +169,46 @@ export default function Layout() {
             </>
           )}
           </>)}
-          {(can("admin") || (MEJORA_CONTINUA && (can("owner") || me.is_ci_reviewer))) && (collapsed ? <div className="mx-2 my-3 border-t border-white/15" /> : <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-navy-100/70">Administración</div>)}
+          {(can("admin") || (MEJORA_CONTINUA && (can("owner") || me.is_ci_reviewer))) && (collapsed ? <div className="mx-2 my-3 border-t border-white/15" /> : <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-navy-100/70">{t("Administración", "Administration")}</div>)}
           {MEJORA_CONTINUA && (me.is_ci_reviewer || can("admin")) && <Item to="/admin/targets" icon={Target}>Metas de mejora</Item>}
-          {can("admin") && <Item to="/admin/users" icon={Users}>Usuarios</Item>}
+          {can("admin") && <Item to="/admin/users" icon={Users}>{t("Usuarios", "Users")}</Item>}
           {MEJORA_CONTINUA && can("admin") && <Item to="/admin/datasources" icon={Database}>Fuentes de datos</Item>}
-          {can("owner") && <Item to="/admin/audit" icon={History}>Bitácora</Item>}
+          {can("owner") && <Item to="/admin/audit" icon={History}>{t("Bitácora", "Audit log")}</Item>}
+          {me.authenticated && <Item to="/claude" icon={Bot}>{t("Conectar Claude", "Connect Claude")}</Item>}
         </nav>
         <div className="border-t border-white/10 p-3 text-[12px]">
           {collapsed ? (
             me.authenticated ? (
               <div className="flex flex-col items-center gap-3">
                 <button title={me.full_name} onClick={() => nav("/account")} className="text-navy-100 hover:text-white"><UserCircle size={18} /></button>
-                <button title="Salir" onClick={logout} className="text-navy-100 hover:text-white"><LogOut size={16} /></button>
+                <button title={t("Salir", "Sign out")} onClick={logout} className="text-navy-100 hover:text-white"><LogOut size={16} /></button>
               </div>
             ) : (
-              <div className="flex justify-center"><button title="Entrar" onClick={() => { sessionStorage.removeItem("guest"); nav("/login"); }} className="text-navy-100 hover:text-white"><LogIn size={16} /></button></div>
+              <div className="flex justify-center"><button title={t("Entrar", "Sign in")} onClick={() => { sessionStorage.removeItem("guest"); nav("/login"); }} className="text-navy-100 hover:text-white"><LogIn size={16} /></button></div>
             )
           ) : me.authenticated ? (
             <>
               <button className="flex w-full items-center gap-2 text-left hover:underline" onClick={() => nav("/account")}><UserCircle size={16} /><span className="truncate font-semibold">{me.full_name}</span></button>
-              <div className="mt-0.5 text-navy-100">{ROLES[me.role]}{me.belt ? ` · ${BELTS[me.belt]}` : ""}</div>
-              <button className="mt-2 flex items-center gap-1.5 text-navy-100 hover:text-white" onClick={logout}><LogOut size={14} /> Salir</button>
+              <div className="mt-0.5 text-navy-100">{(idioma === "en" ? ROLES_EN : ROLES)[me.role]}{me.belt ? ` · ${BELTS[me.belt]}` : ""}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <button className="flex items-center gap-1.5 text-navy-100 hover:text-white" onClick={logout}><LogOut size={14} /> {t("Salir", "Sign out")}</button>
+                <SelectorIdioma oscuro />
+              </div>
             </>
           ) : (
             <>
-              <div className="font-semibold">Invitado</div>
-              <div className="text-navy-100">Solo lectura</div>
-              <button className="mt-2 flex items-center gap-1.5 text-navy-100 hover:text-white" onClick={() => { sessionStorage.removeItem("guest"); nav("/login"); }}><LogIn size={14} /> Entrar</button>
+              <div className="font-semibold">{t("Invitado", "Guest")}</div>
+              <div className="text-navy-100">{t("Solo lectura", "Read only")}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <button className="flex items-center gap-1.5 text-navy-100 hover:text-white" onClick={() => { sessionStorage.removeItem("guest"); nav("/login"); }}><LogIn size={14} /> {t("Entrar", "Sign in")}</button>
+                <SelectorIdioma oscuro />
+              </div>
             </>
           )}
         </div>
       </aside>
       <main className={`${!ancho ? "" : collapsed ? "ml-14" : "ml-56"} min-w-0 flex-1 transition-[margin] duration-150 print:ml-0`}>
-        <Suspense fallback={<div className="p-8 text-[13px] text-slate-400">Cargando…</div>}><Outlet /></Suspense>
+        <Suspense fallback={<div className="p-8 text-[13px] text-slate-400">{t("Cargando…", "Loading…")}</div>}><Outlet /></Suspense>
       </main>
     </div>
     </Collapsed.Provider>

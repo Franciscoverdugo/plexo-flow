@@ -86,6 +86,45 @@ class Invitation(models.Model):
         return self.accepted_at is None and self.expires_at > timezone.now()
 
 
+ALFABETO_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # sin 0/O, 1/I/L: se dicta y se teclea sin confusiones
+
+
+def _codigo():
+    c = "".join(secrets.choice(ALFABETO_CODIGO) for _ in range(8))
+    return f"{c[:4]}-{c[4:]}"
+
+
+class CodigoInvitacion(models.Model):
+    """Código corto (con QR) para unirse a una empresa sin invitación por correo: se pega en la pared o se manda
+    por chat. Da un rol limitado (editor por omisión, nunca administrador), vence en 7 días y se puede revocar."""
+
+    ROLES_PERMITIDOS = (Role.EDITOR, Role.CALIDAD, Role.VIEWER)
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="codigos")
+    codigo = models.CharField(max_length=9, unique=True, default=_codigo)
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.EDITOR)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(default=_vence)
+    revocado = models.DateTimeField(null=True, blank=True)
+    usos = models.PositiveIntegerField(default=0)
+    max_usos = models.PositiveIntegerField(default=50)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def vigente(self):
+        return self.revocado is None and self.expires_at > timezone.now() and self.usos < self.max_usos
+
+    @staticmethod
+    def buscar(texto):
+        c = "".join(ch for ch in (texto or "").upper() if ch.isalnum())
+        if len(c) != 8:
+            return None
+        return CodigoInvitacion.objects.filter(codigo=f"{c[:4]}-{c[4:]}").select_related("organization").first()
+
+
 class TokenPersonal(models.Model):
     """
     Token para usar la API (y el servidor MCP para Claude) en nombre de una persona.

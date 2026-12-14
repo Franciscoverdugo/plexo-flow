@@ -29,6 +29,8 @@ def test_registro_crea_empresa_y_pide_verificar(client_for):
     token = enlace(mail.outbox[0].body, "/verificar")
     r = c.post("/api/v1/auth/verify/", {"token": token}, format="json")
     assert r.status_code == 200 and r.data["organization"]["name"] == "Taller Ana" and r.data["role"] == "admin"
+    from rest_framework.test import APIClient
+    assert APIClient().post("/api/v1/auth/verify/", {"token": token}, format="json").status_code == 409  # el enlace no es de acceso
     # ya puede trabajar: crea un proceso en SU empresa
     assert c.post("/api/v1/processes/", {"name": "Mi primer proceso", "category": "core"}, format="json").status_code == 201
 

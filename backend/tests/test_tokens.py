@@ -46,3 +46,34 @@ def test_token_respeta_empresa_y_rol(users, client_for):
 
 def test_token_falso(users):
     assert con_token("plx_inventado").get("/api/v1/flujos/").status_code in (401, 403)
+
+
+def test_un_agente_edita_pero_no_firma_ni_aprueba_ni_administra(users, client_for):
+    """Un agente (Claude por MCP) con el token de un administrador Black Belt puede documentar, pero firmar,
+    aprobar, publicar y administrar personas lo hace la persona en la app."""
+    adm = users["admin"]
+    Membership.objects.filter(user=adm).update(belt="black")
+    token = TokenPersonal.emitir(adm, "Claude")[1]
+    ag = con_token(token)
+    f = ag.post("/api/v1/flujos/plantillas/", {"clave": "compras"}, format="json").data
+    rid = ag.post(f"/api/v1/flujos/{f['id']}/revisiones/", {"descripcion_cambio": "Emisión"}, format="json")
+    assert rid.status_code == 201  # mandarlo a revisión sí
+    rid = rid.data["id"]
+    for ruta in ("revisar", "aprobar", "rechazar"):
+        r = ag.post(f"/api/v1/flujo-revisiones/{rid}/{ruta}/", {"password": "x", "comentario": "x"}, format="json")
+        assert r.status_code == 403 and "agente" in r.data["detail"], ruta
+    assert ag.post("/api/v1/departamentos/", {"nombre": "Calidad"}, format="json").status_code == 403
+    assert ag.post("/api/v1/orgs/current/invitations/", {"email": "x@y.test", "role": "admin"}, format="json").status_code == 403
+    assert ag.patch(f"/api/v1/orgs/current/members/{users['viewer'].id}/", {"role": "admin"}, format="json").status_code == 403
+    assert ag.patch(f"/api/v1/users/{users['viewer'].id}/", {"belt": "black"}, format="json").status_code == 403
+    assert ag.post("/api/v1/orgs/", {"name": "Otra"}, format="json").status_code == 403
+    # la persona en la app sí aprueba
+    from .conftest import PWD
+    web = client_for(adm)
+    r = web.post(f"/api/v1/flujo-revisiones/{rid}/aprobar/", {"password": PWD}, format="json")
+    assert r.status_code != 403 and "agente" not in str(r.data)  # la persona no está bloqueada (aquí faltan otros pasos del flujo de firma)
+
+
+def test_encabezado_de_empresa_invalido_no_truena(users):
+    token = TokenPersonal.emitir(users["editor"], "t")[1]
+    assert con_token(token, "abc").get("/api/v1/flujos/").status_code == 400

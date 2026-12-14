@@ -102,9 +102,15 @@ def test_seguimiento_de_problemas(users, client_for):
     # cerrar exige evidencia y comentario de cierre
     assert ed.patch(f"/api/v1/nodos/{p['id']}/", {"estado": "resuelto"}, format="json").status_code == 400
     from .test_reportes import _foto
-    ed.post(f"/api/v1/nodos/{p['id']}/fotos/", {"fotos": [_foto()]}, format="multipart")
+    ed.post(f"/api/v1/nodos/{p['id']}/fotos/", {"fotos": [_foto()]}, format="multipart")  # foto del reporte (antes)
+    r = ed.patch(f"/api/v1/nodos/{p['id']}/", {"estado": "resuelto", "resultado": "x"}, format="json")
+    assert r.status_code == 400 and "evidencia" in r.data  # la foto del reporte no cuenta para cerrar
+    ed.post(f"/api/v1/nodos/{p['id']}/fotos/", {"fotos": [_foto()], "despues": "1"}, format="multipart")
     assert ed.patch(f"/api/v1/nodos/{p['id']}/", {"estado": "resuelto"}, format="json").status_code == 400  # falta el comentario
     r = ed.patch(f"/api/v1/nodos/{p['id']}/", {"estado": "resuelto", "resultado": "Se resolvió", "responsable": "Ana", "fecha_compromiso": "2026-12-20"}, format="json")
+    foto_id = ed.get(f"/api/v1/flujos/{f['id']}/").data["nodos"]
+    foto_id = next(n for n in foto_id if n["id"] == p["id"])["fotos"][0]["id"]
+    assert ed.delete(f"/api/v1/fotos/{foto_id}/").status_code == 400  # evidencia de un finding cerrado: no se borra
     assert r.data["resuelto_por_nombre"] == "editor"
     assert r.status_code == 200 and r.data["resuelto_en"] and r.data["fecha_compromiso"] == "2026-12-20"
     m = ed.get(f"/api/v1/flujos/{f['id']}/metricas/").data
@@ -241,7 +247,7 @@ def test_kaizen_y_cuello_de_botella(users, client_for):
     kz = next(n for n in d["nodos"] if n["tipo"] == "kaizen")
     assert kz["folio"].startswith("KZ-") and kz["estado"] == "abierto" and kz["accion"].startswith("Preparar") and kz["fecha_compromiso"] == "2027-01-15"
     from .test_reportes import _foto
-    ed.post(f"/api/v1/nodos/{kz['id']}/fotos/", {"fotos": [_foto()]}, format="multipart")
+    ed.post(f"/api/v1/nodos/{kz['id']}/fotos/", {"fotos": [_foto()], "despues": "1"}, format="multipart")
     r = ed.patch(f"/api/v1/nodos/{kz['id']}/", {"estado": "resuelto", "resultado": "Antes 3 h por cambio · después 40 min"}, format="json")
     assert r.data["estado"] == "resuelto" and r.data["resuelto_en"] and "40 min" in r.data["resultado"]
     paso = next(n for n in d["nodos"] if n["tipo"] == "paso")

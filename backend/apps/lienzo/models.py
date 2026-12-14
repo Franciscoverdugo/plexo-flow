@@ -24,7 +24,39 @@ def abreviar_area(area):
     return (letras[0] + "".join(cons))[:3].ljust(3, "X")
 
 
+class Departamento(DeEmpresa, TimeStamped):
+    """Departamento de la empresa: agrupa sus flujos, da el código (PRO-PRD-001) y, si tiene editores,
+    solo ellos (más dueños y administradores) cambian sus flujos."""
+
+    objects = EmpresaManager("organization")
+    all_objects = models.Manager()
+
+    nombre = models.CharField(max_length=80)
+    codigo = models.CharField(max_length=6, blank=True, help_text="Abreviatura para los códigos, p. ej. PRD")
+    color = models.CharField(max_length=9, default="#1a365d")
+    orden = models.PositiveSmallIntegerField(default=0)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    editores = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="departamentos_editor",
+                                      help_text="Quién edita los flujos de este departamento (vacío: cualquier editor)")
+
+    class Meta:
+        ordering = ["orden", "nombre"]
+        constraints = [models.UniqueConstraint(fields=["organization", "nombre"], name="uniq_departamento")]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def abreviatura(self):
+        return (self.codigo or abreviar_area(self.nombre)).upper()
+
+
 class Flujo(DeEmpresa, TimeStamped):
+    class Categoria(models.TextChoices):
+        ESTRATEGICO = "estrategico", "Estratégico (dirección)"
+        CLAVE = "clave", "Clave (operación)"
+        SOPORTE = "soporte", "Soporte"
+
     objects = EmpresaManager("organization")
     all_objects = models.Manager()
 
@@ -54,6 +86,13 @@ class Flujo(DeEmpresa, TimeStamped):
     it_epp = models.TextField(blank=True, help_text="Equipo de protección personal, uno por línea")
     padre = models.ForeignKey("Nodo", null=True, blank=True, on_delete=models.SET_NULL, related_name="subprocesos",
                               help_text="Subproceso: el paso del flujo de arriba que este flujo detalla")
+    # Empresa grande: dónde vive el flujo y quién responde por él
+    departamento = models.ForeignKey(Departamento, null=True, blank=True, on_delete=models.SET_NULL, related_name="flujos")
+    categoria = models.CharField(max_length=12, blank=True, choices=Categoria.choices,
+                                 help_text="Mapa de procesos: estratégico, clave u operativo, o de soporte")
+    proyecto = models.CharField(max_length=80, blank=True, help_text="Proyecto o macroproceso al que pertenece")
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+                                    help_text="Persona dueña del flujo (el puesto va en «dueño del proceso»)")
 
     FICHA = ["codigo", "dueno", "alcance", "proveedores", "entradas", "salidas", "clientes", "recursos", "definiciones",
              "referencias", "retencion", "revision_meses", "it_seguridad", "it_calidad", "it_herramientas", "it_materiales", "it_epp"]
@@ -69,7 +108,7 @@ class Flujo(DeEmpresa, TimeStamped):
         """Código del procedimiento: PRO-ÁREA-NNN (la hoja de proceso usa el mismo con HP-)."""
         if self.codigo:
             return self.codigo
-        area = abreviar_area(self.area)
+        area = self.departamento.abreviatura if self.departamento_id and self.departamento else abreviar_area(self.area)
         # consecutivo por empresa y área: el primer flujo de Producción es PRO-PRD-001, el segundo PRO-PRD-002…
         n = Flujo.all_objects.filter(organization_id=self.organization_id, area__iexact=self.area or "", pk__lte=self.pk).count()
         return f"PRO-{area}-{max(n, 1):03d}"
@@ -292,6 +331,7 @@ class ReporteFoto(TimeStamped):
     nodo = models.ForeignKey(Nodo, on_delete=models.CASCADE, related_name="fotos")
     imagen = models.ImageField(upload_to="reportes/%Y/%m/", blank=True)
     video = models.FileField(upload_to="reportes/videos/%Y/%m/", blank=True, help_text="Hasta 60 s y 50 MB (MP4, MOV o WebM)")
+    despues = models.BooleanField(default=False, help_text="Evidencia del DESPUÉS (cierre); la del reporte no cuenta para cerrar")
 
     class Meta:
         ordering = ["created_at"]
@@ -312,3 +352,26 @@ class Aviso(TimeStamped):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class Publicacion(TimeStamped):
+    """Flujo compartido en la galería de la comunidad: una copia ANONIMIZADA (sin empresa, personas, correos, teléfonos,
+    findings ni fotos) que cualquier empresa puede ver y duplicar. La empresa que lo publicó puede retirarlo."""
+
+    organization = models.ForeignKey("orgs.Organization", on_delete=models.CASCADE, related_name="+")
+    flujo_origen = models.ForeignKey(Flujo, null=True, blank=True, on_delete=models.SET_NULL, related_name="publicaciones")
+    publicado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    titulo = models.CharField(max_length=160)
+    descripcion = models.TextField(blank=True)
+    industria = models.CharField(max_length=60, blank=True)
+    autor = models.CharField(max_length=120, blank=True, help_text="Cómo aparece quien lo publicó; vacío = anónimo")
+    contenido = models.JSONField(default=dict)
+    pasos = models.PositiveIntegerField(default=0)
+    duplicados = models.PositiveIntegerField(default=0)
+    retirada = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.titulo

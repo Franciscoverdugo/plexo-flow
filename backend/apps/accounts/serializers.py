@@ -61,6 +61,7 @@ class MeSerializer(serializers.Serializer):
             "job_title": p.job_title if p else "",
             "area": p.area if p else "",
             "belt": belt_of(user),
+            "idioma": p.idioma if p else "",
             "is_ci_reviewer": is_ci_reviewer(user),
         }
 

@@ -10,6 +10,7 @@ import { date, num } from "../lib/format";
 import { reducir } from "../lib/captura";
 import { ErrorText } from "../components/ui";
 import { KAIZEN } from "../lib/fase";
+import NuevoFinding from "../components/NuevoFinding";
 
 /**
  * Ficha del paso: todo lo de una caja del flujo en un solo lugar. Arriba el paso (fotos, símbolo, área, tiempo, valor);
@@ -42,7 +43,9 @@ export default function FichaPaso() {
   const [editando, setEditando] = useState(false);
   const [grande, setGrande] = useState<any>(null);
   const [err, setErr] = useState<any>(null);
-  const [pestana, setPestana] = useState<"trabajo" | "findings">("trabajo");
+  // ?tab=findings abre directo los findings y ?nuevo=1 la hoja para registrar uno (desde el recorrido)
+  const [pestana, setPestana] = useState<"trabajo" | "findings">(() => (new URLSearchParams(window.location.search).get("tab") === "findings" ? "findings" : "trabajo"));
+  const [nuevoFinding, setNuevoFinding] = useState(() => new URLSearchParams(window.location.search).get("nuevo") === "1");
   const [cerrando, setCerrando] = useState(false);
   const [comentario, setComentario] = useState("");
   const f = q.data;
@@ -56,10 +59,12 @@ export default function FichaPaso() {
   const lista = registros.filter((n: any) => filtro === "todos" || n.tipo === filtro);
   // el registro seleccionado; «paso» muestra la evidencia del propio paso
   const sel = selId === "paso" ? null : registros.find((n: any) => n.id === selId) || (selId === null ? registros[0] : null);
+  const despues = (sel?.fotos || []).filter((x: any) => x.despues);  // evidencia del cierre (la del reporte no cuenta)
   const actual = sel || paso;
   const refrescar = () => qc.invalidateQueries({ queryKey: ["flujo", id] });
 
-  const agregar = async (tipo: "problema" | "kaizen") => {
+  const agregar = async (tipo: string) => {
+    if (tipo === "problema") { setNuevoFinding(true); return; }
     const texto = prompt(tipo === "problema" ? "¿Qué problema (finding) encontraste en este paso?" : "¿Qué mejora (Kaizen) propones para este paso?");
     if (!texto?.trim()) return;
     setErr(null);
@@ -81,6 +86,10 @@ export default function FichaPaso() {
 
   return (
     <div className="min-h-full bg-slate-50 pb-10">
+      {nuevoFinding && editable && (
+        <NuevoFinding flujo={f} paso={paso} onCerrar={() => setNuevoFinding(false)}
+          onListo={(n) => { setNuevoFinding(false); setPestana("findings"); setSelId(n.id); refrescar(); }} />
+      )}
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
         <Link to={`/flujo/${id}?vista=lienzo&paso=${pid}`} className="grid h-10 w-10 place-items-center rounded hover:bg-slate-100" aria-label="Volver al flujo"><ChevronLeft size={22} /></Link>
         <div className="min-w-0 flex-1"><div className="truncate text-[12px] text-slate-500">{f.nombre}{area ? ` · ${area}` : ""}</div>
@@ -96,7 +105,7 @@ export default function FichaPaso() {
           ))}
         </div>
         <ErrorText error={err} />
-        {pestana === "trabajo" ? <PasosTrabajo paso={paso} flujoId={id!} editable={can("editor")} onVer={setGrande} onError={setErr} /> : <>
+        {pestana === "trabajo" ? <PasosTrabajo paso={paso} flujoId={id!} editable={can("calidad") && (can("owner") || !can("editor") || (q.data as any)?.puede_editar !== false)} onVer={setGrande} onError={setErr} /> : <>
         {/* Carrusel grande + detalle al lado (en celular, uno arriba del otro) */}
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
           <Carrusel items={actual.fotos || []} onVer={setGrande} titulo={sel ? `${sel.folio || ""} · ${sel.texto}` : "Evidencia del paso"} />
@@ -131,13 +140,13 @@ export default function FichaPaso() {
                         <b className="text-[14px]">{sel.tipo === "kaizen" ? "Cerrar como aplicada" : "Cerrar como resuelto"}</b>
                         <label className="block"><span className="label">Comentario de cierre (obligatorio)</span>
                           <textarea className="input" rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} placeholder="Qué se hizo y cómo quedó" /></label>
-                        <div className={`text-[13px] ${(sel.fotos || []).length ? "text-emerald-800" : "text-red-700"}`}>
-                          {(sel.fotos || []).length ? `✓ Evidencia: ${(sel.fotos || []).length} archivo(s)` : "Falta evidencia: agrega una foto o video del después."}
+                        <div className={`text-[13px] ${despues.length ? "text-emerald-800" : "text-red-700"}`}>
+                          {despues.length ? `✓ Evidencia del después: ${despues.length} archivo(s)` : "Falta la foto o el video del DESPUÉS (la del reporte no cuenta)."}
                         </div>
-                        <Subir nodo={sel} fotosMax={3} video onListo={refrescar} onError={setErr} />
+                        <Subir nodo={sel} fotosMax={3} video despues onListo={refrescar} onError={setErr} />
                         <div className="grid grid-cols-2 gap-2">
                           <button type="button" className="btn min-h-[48px] justify-center" onClick={() => setCerrando(false)}>Cancelar</button>
-                          <button type="button" disabled={!comentario.trim() || !(sel.fotos || []).length} onClick={() => marcar(sel, true)}
+                          <button type="button" disabled={!comentario.trim() || !despues.length} onClick={() => marcar(sel, true)}
                             className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg bg-emerald-700 font-bold text-white disabled:opacity-40"><Check size={18} /> Confirmar</button>
                         </div>
                       </div>
@@ -145,7 +154,7 @@ export default function FichaPaso() {
                       ? <button type="button" onClick={() => { setComentario(sel.resultado || ""); setCerrando(true); }} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-[16px] font-bold text-white">
                           <Check size={20} /> {sel.tipo === "kaizen" ? "Marcar como aplicada" : "Marcar como resuelto"}</button>
                       : <button type="button" onClick={() => marcar(sel, false)} className="min-h-[44px] w-full rounded-xl border-2 border-slate-300 text-[14px] font-semibold text-slate-700">Reabrir</button>}
-                    <Subir nodo={sel} fotosMax={3} video onListo={refrescar} onError={setErr} />
+                    {!cerrando && <Subir nodo={sel} fotosMax={3} video onListo={refrescar} onError={setErr} />}
                     <button type="button" className="btn min-h-[44px] w-full justify-center" onClick={() => setEditando(!editando)}><Pencil size={15} /> {editando ? "Cerrar edición" : "Editar datos"}</button>
                     {editando && <Editor key={sel.id} n={sel} tipo={sel.tipo} onListo={() => { setEditando(false); refrescar(); }} onCambio={refrescar} onError={setErr} />}
                   </div>
@@ -319,14 +328,15 @@ function Dato({ t, v }: { t: string; v: string }) {
 
 
 /** Subir fotos (reducidas en el teléfono) y un video de hasta 60 s / 50 MB. */
-function Subir({ nodo, fotosMax, onListo, onError, video = false }: { nodo: any; fotosMax: number; onListo: () => void; onError: (e: any) => void; video?: boolean }) {
+function Subir({ nodo, fotosMax, onListo, onError, video = false, despues = false }: { nodo: any; fotosMax: number; onListo: () => void; onError: (e: any) => void; video?: boolean; despues?: boolean }) {
   const [subiendo, setSubiendo] = useState("");
-  const fotos = (nodo.fotos || []).filter((x: any) => x.tipo !== "video").length;
-  const tieneVideo = (nodo.fotos || []).some((x: any) => x.tipo === "video");
+  const mias = (nodo.fotos || []).filter((x: any) => !!x.despues === despues);  // antes y después cuentan por separado
+  const fotos = mias.filter((x: any) => x.tipo !== "video").length;
+  const tieneVideo = mias.some((x: any) => x.tipo === "video");
   const subirFoto = async (file?: File) => {
     if (!file) return;
     setSubiendo("Subiendo foto…"); onError(null);
-    try { const fd = new FormData(); fd.append("fotos", await reducir(file)); await api(`/nodos/${nodo.id}/fotos/`, { method: "POST", form: fd }); onListo(); }
+    try { const fd = new FormData(); fd.append("fotos", await reducir(file)); if (despues) fd.append("despues", "1"); await api(`/nodos/${nodo.id}/fotos/`, { method: "POST", form: fd }); onListo(); }
     catch (e) { onError(e); } finally { setSubiendo(""); }
   };
   const subirVideo = async (file?: File) => {
@@ -336,7 +346,7 @@ function Subir({ nodo, fotosMax, onListo, onError, video = false }: { nodo: any;
     if (dur > 61) { onError(new Error(`El video dura ${Math.round(dur)} s; el máximo es 60 s.`)); return; }
     if (file.size > 50 * 1024 * 1024) { onError(new Error("El video pesa más de 50 MB; grábalo más corto.")); return; }
     setSubiendo("Subiendo video…");
-    try { const fd = new FormData(); fd.append("video", file); await api(`/nodos/${nodo.id}/video/`, { method: "POST", form: fd }); onListo(); }
+    try { const fd = new FormData(); fd.append("video", file); if (despues) fd.append("despues", "1"); await api(`/nodos/${nodo.id}/video/`, { method: "POST", form: fd }); onListo(); }
     catch (e) { onError(e); } finally { setSubiendo(""); }
   };
   return (
@@ -377,7 +387,7 @@ function Editor({ n, tipo, onListo, onCambio, onError }: { n: any; tipo: "proble
       <label className="block"><span className="label">Responsable</span><input className="input" value={f.responsable} onChange={set("responsable")} /></label>
       <label className="block"><span className="label">Fecha compromiso</span><input className="input" type="date" value={f.fecha_compromiso} onChange={set("fecha_compromiso")} /></label>
       <label className="block"><span className="label">Estado</span>
-        <select className="input" value={f.estado} onChange={set("estado")}><option value="abierto">Abierto</option><option value="en_proceso">En acción</option><option value="resuelto">Cerrado</option></select></label>
+        <select className="input" value={f.estado} onChange={set("estado")}><option value="abierto">Abierto</option><option value="en_proceso">En acción</option>{f.estado === "resuelto" && <option value="resuelto">Cerrado</option>}</select></label>
       {tipo === "problema" && (
         <label className="block"><span className="label">Gravedad</span>
           <select className="input" value={f.severidad} onChange={set("severidad")}><option value="">—</option><option value={5}>▲▲▲ Crítica</option><option value={3}>▲▲ Media</option><option value={1}>▲ Baja</option></select></label>

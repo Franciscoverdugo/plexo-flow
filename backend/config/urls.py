@@ -9,19 +9,20 @@ from apps.audit.views import AuditEntryViewSet
 from apps.core.dashboard import dashboard
 from apps.core.improvement import improvement_dashboard
 from apps.core.media import protected_media
-from apps.lienzo import calidad, reportes, subprocesos, versiones
+from apps.lienzo import calidad, exportar, galeria, reportes, subprocesos, versiones
 from apps.core.views import health
 from apps.control.views import IndicatorViewSet, PdcaActionViewSet, scorecard
 from apps.documents.views import DocumentViewSet
 from apps.kaizen.views import ActionItemViewSet, ImprovementTargetViewSet, KaizenViewSet
 from apps.metrics.views import DataSourceViewSet, MetricPointViewSet, MetricViewSet
-from apps.lienzo.views import CarrilViewSet, ConexionViewSet, FlujoRevisionViewSet, FlujoViewSet, NodoViewSet, ProblemaViewSet
+from apps.lienzo.views import CarrilViewSet, ConexionViewSet, DepartamentoViewSet, FlujoRevisionViewSet, FlujoViewSet, NodoViewSet, ProblemaViewSet
 from apps.orgs import views as orgs
 from apps.processes.views import (FailureModeViewSet, FailureViewSet, PfmeaItemViewSet, ProcessLinkViewSet, ProcessViewSet,
                                   ProposalViewSet, RevisionViewSet)
 
 router = DefaultRouter()
 router.register("flujos", FlujoViewSet, basename="flujo")
+router.register("departamentos", DepartamentoViewSet, basename="departamento")
 router.register("nodos", NodoViewSet, basename="nodo")
 router.register("conexiones", ConexionViewSet, basename="conexion")
 router.register("carriles", CarrilViewSet, basename="carril")
@@ -57,6 +58,7 @@ api = [
     path("auth/login/", acc.login_view),
     path("auth/logout/", acc.logout_view),
     path("auth/password/", acc.change_password),
+    path("auth/idioma/", acc.idioma),
     path("auth/signup/", orgs.signup),
     path("auth/google/", orgs.google),
     path("auth/verify/", orgs.verify),
@@ -69,6 +71,9 @@ api = [
     path("orgs/current/members/<int:user_id>/", orgs.member),
     path("orgs/current/invitations/", orgs.invite),
     path("orgs/current/invitations/<int:pk>/", orgs.revoke),
+    path("orgs/current/codigo/", orgs.codigo),
+    path("orgs/current/codigo/qr.svg", orgs.codigo_qr),
+    path("unirse/<str:texto>/", orgs.unirse),
     path("invitations/<str:token>/", orgs.invitation_info),
     path("invitations/<str:token>/accept/", orgs.invitation_accept),
     path("reportes/", reportes.reportar),
@@ -81,6 +86,11 @@ api = [
     path("nodos/<uuid:pid>/archivo/", reportes.archivo_documento),
     path("fotos/<int:fid>/", reportes.foto_borrar),
     path("flujos/<int:fid>/recorrido/", reportes.recorrido_paso),
+    path("flujos/<int:fid>/word/", exportar.word),
+    path("flujos/<int:fid>/galeria/vista-previa/", galeria.vista_previa),
+    path("galeria/", galeria.galeria),
+    path("galeria/<int:pk>/", galeria.publicacion),
+    path("galeria/<int:pk>/duplicar/", galeria.duplicar),
     path("nodos/<uuid:pid>/subproceso/", subprocesos.detallar),
     path("nodos/<uuid:pid>/reordenar/", reportes.reordenar),
     path("lista-maestra/", subprocesos.lista_maestra),

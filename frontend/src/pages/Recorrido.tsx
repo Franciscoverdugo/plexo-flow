@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Check, ChevronLeft, Diamond, GripVertical, Pencil, Play, Plus, Timer, Video, X } from "lucide-react";
+import { AlertTriangle, Camera, Check, ChevronLeft, Diamond, GripVertical, Pencil, Play, Plus, Timer, Video, X } from "lucide-react";
 import { api, del, get, patch, post } from "../lib/api";
 import { Asme, simbolo } from "../lib/asme";
 import { ordenar } from "../lib/cuadricula";
@@ -79,11 +79,11 @@ export default function Recorrido() {
     setError("");
     if (!form.texto.trim()) { setError("Escribe o dicta qué se hace en este paso."); return; }
     setGuardando(true);
+    let pid: string | undefined = form.id;
     try {
       const unidad = AMIN[f.unidad_tiempo] || 1;
       const minutos = form.minutos.trim() === "" ? null : Number(form.minutos.replace(",", "."));
       if (minutos != null && Number.isNaN(minutos)) throw new Error("Escribe los minutos con número.");
-      let pid = form.id;
       if (pid) {
         const cambios: any = EXTREMO(form.tipo) ? { texto: form.texto.trim() }
           : { texto: form.texto.trim(), tipo: form.tipo, valor: form.valor, responsable: form.responsable.trim(), detalle: (form.detalle || "").trim(), tiempo_trabajo: minutos == null ? null : +(minutos / unidad).toFixed(3) };
@@ -101,11 +101,14 @@ export default function Recorrido() {
         });
         pid = n.id;
         setUltimo(n.id);
+        // ya existe: si la foto o el video fallan (wifi débil), «Guardar» otra vez reintenta solo lo que faltó, sin duplicar el paso
+        setForm((x: any) => (x ? { ...x, id: n.id, carrilAntes: area, carril: area } : x));
       }
       if (form.fotos.length) {
         const fd = new FormData();
         form.fotos.forEach((x) => fd.append("fotos", x));
         await api(`/nodos/${pid}/fotos/`, { method: "POST", form: fd });
+        setForm((x: any) => (x ? { ...x, fotos: [] } : x));
       }
       if (form.video) {
         const fd = new FormData();
@@ -117,7 +120,7 @@ export default function Recorrido() {
       await refrescar();
       setTimeout(() => document.getElementById(`p-${pid}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 200);
     } catch (e: any) {
-      setError(e?.message || "No se pudo guardar. Revisa tu conexión.");
+      setError((e?.message || "No se pudo guardar. Revisa tu conexión.") + (pid ? " El paso sí quedó guardado: toca «Guardar paso» para reintentar la foto o el video." : ""));
     } finally {
       setGuardando(false);
     }
@@ -207,7 +210,7 @@ export default function Recorrido() {
             className="grid min-w-0 flex-1 grid-cols-[34px_1fr_auto] items-center gap-2 p-2.5 pl-0 text-left">
             <span className="border border-navy text-center font-mono text-[12px] font-bold leading-[22px] text-navy">{esSub ? String(lista.indexOf(n) + 1) : String(numero.get(n.id)).padStart(2, "0")}</span>
             <span className="min-w-0">
-              <span className="flex items-center gap-1.5 text-[15px] font-semibold leading-snug">{n.tipo === "decision" ? <Diamond size={15} /> : <Asme s={simbolo(n.tipo)} size={15} color="#111" />} <span className="truncate">{n.texto}</span></span>
+              <span className="flex items-start gap-1.5 text-[15px] font-semibold leading-snug">{n.tipo === "decision" ? <Diamond size={15} /> : <Asme s={simbolo(n.tipo)} size={15} color="#111" />} <span className="line-clamp-2 break-words">{n.texto}</span></span>
               <span className="flex flex-wrap gap-x-2 text-[12.5px] text-slate-600">
                 {!esSub && n.subflujo && <span className="font-semibold text-navy">▸ pasos de trabajo</span>}
                 {n.responsable && <span>{n.responsable}</span>}
@@ -219,6 +222,16 @@ export default function Recorrido() {
             {n.fotos?.find((x: any) => x.tipo !== "video") ? <img src={n.fotos.find((x: any) => x.tipo !== "video").url} alt="" className="h-12 w-12 rounded object-cover" />
               : n.fotos?.length ? <span className="grid h-12 w-12 place-items-center rounded bg-slate-800 text-white"><Play size={16} /></span> : esSub ? <Pencil size={16} className="text-slate-400" /> : <ChevronLeft size={18} className="rotate-180 text-slate-400" />}
           </button>
+          {!esSub && n.tipo !== "inicio" && n.tipo !== "fin" && (() => {
+            const abiertos = f.nodos.filter((x: any) => x.sobre === n.id && x.tipo === "problema" && x.estado !== "resuelto").length;
+            return (
+              <Link to={`/flujo/${id}/paso/${n.id}?tab=findings&nuevo=1`} aria-label={`Reportar un finding en ${n.texto}`} title="Reportar un finding (foto, qué está mal y gravedad)"
+                className={`relative grid w-12 flex-none place-items-center border-l border-slate-200 ${abiertos ? "bg-red-50 text-red-700" : "text-red-600"} active:bg-red-100`}>
+                <AlertTriangle size={19} />
+                {abiertos > 0 && <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[11px] font-bold leading-[18px] text-white">{abiertos}</span>}
+              </Link>
+            );
+          })()}
           {!esSub && (
             <button type="button" onClick={() => editar(n)} aria-label={`Editar ${n.texto}`} title="Editar el paso"
               className="grid w-11 flex-none place-items-center rounded-r-xl border-l border-slate-200 text-slate-500 active:bg-slate-100"><Pencil size={17} /></button>

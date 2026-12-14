@@ -41,6 +41,8 @@ class Profile(models.Model):
     # Entrar con Google: correo de Google enlazado (si no es el mismo de la cuenta) y su identificador fijo («sub»)
     google_email = models.EmailField(blank=True, help_text="Correo de Google enlazado a esta cuenta")
     google_sub = models.CharField(max_length=64, blank=True, db_index=True, help_text="Identificador de Google (se fija al primer ingreso)")
+    idioma = models.CharField(max_length=2, blank=True, default="", choices=[("es", "Español"), ("en", "English")],
+                              help_text="Idioma de la app y de los documentos; vacío = el del navegador")
 
     class Meta:
         verbose_name = "perfil"

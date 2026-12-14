@@ -56,13 +56,13 @@ def test_rol_calidad(users, client_for):
     fnd = cal.post("/api/v1/nodos/", {"flujo": f["id"], "tipo": "problema", "texto": "Corte desviado", "sobre": corte["id"], "x": 0, "y": 0}, format="json")
     assert fnd.status_code == 201
     from .test_reportes import _foto as _f
-    cal.post(f"/api/v1/nodos/{fnd.data['id']}/fotos/", {"fotos": [_f()]}, format="multipart")
+    cal.post(f"/api/v1/nodos/{fnd.data['id']}/fotos/", {"fotos": [_f()], "despues": "1"}, format="multipart")
     r = cal.patch(f"/api/v1/nodos/{fnd.data['id']}/", {"estado": "resuelto", "resultado": "Se recalibró"}, format="json")
     assert r.data["estado"] == "resuelto" and r.data["resuelto_por_nombre"] == "calidad1" and r.data["creado_por_nombre"] == "calidad1"
     assert cal.patch(f"/api/v1/nodos/{fnd.data['id']}/", {"tipo": "paso"}, format="json").status_code == 403
     from .test_reportes import _foto
     assert cal.post(f"/api/v1/nodos/{corte['id']}/fotos/", {"fotos": [_foto()]}, format="multipart").status_code == 201  # evidencia sí
-    assert cal.post(f"/api/v1/nodos/{corte['id']}/subproceso/").status_code == 403
+    assert cal.post(f"/api/v1/nodos/{corte['id']}/subproceso/").status_code == 201  # Calidad documenta pasos de trabajo en piso
     rid = ed.post(f"/api/v1/flujos/{f['id']}/revisiones/", {"descripcion_cambio": "Emisión"}, format="json").data["id"]
     assert cal.post(f"/api/v1/flujo-revisiones/{rid}/aprobar/", {"password": "x"}, format="json").status_code == 403  # no aprueba
 

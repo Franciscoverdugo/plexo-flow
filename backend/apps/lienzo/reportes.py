@@ -67,6 +67,14 @@ def _foto_url(f):
     return f"{settings.BASE_PATH}/api/v1/media/{(f.video or f.imagen).name}"
 
 
+def _es_despues(request):
+    return str(request.data.get("despues", "")).lower() in ("1", "true", "si", "sí")
+
+
+def _lista_fotos(n):
+    return [{"id": f.id, "url": _foto_url(f), "tipo": "video" if f.video else "foto", "despues": f.despues} for f in n.fotos.all()]
+
+
 def resumen(n, numeros=None):
     """Un reporte como lo ven la bandeja, «Mis reportes» y el lienzo."""
     paso = n.sobre
@@ -114,7 +122,7 @@ MAX_PIXELES = 40_000_000
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES * 2  # además del límite propio, Pillow rechaza lo descomunal
 
 
-def _guardar_fotos(nodo, archivos):
+def _guardar_fotos(nodo, archivos, despues=False):
     for a in archivos:
         img = Image.open(a)
         img.draft("RGB", (LADO_MAX, LADO_MAX))  # JPEG: decodifica ya reducida (menos memoria)
@@ -123,7 +131,7 @@ def _guardar_fotos(nodo, archivos):
         img.thumbnail((LADO_MAX, LADO_MAX))
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=82, optimize=True)
-        ReporteFoto.objects.create(nodo=nodo, imagen=ContentFile(buf.getvalue(), name=f"{nodo.folio or nodo.id}.jpg"))
+        ReporteFoto.objects.create(nodo=nodo, despues=despues, imagen=ContentFile(buf.getvalue(), name=f"{nodo.folio or nodo.id}.jpg"))
 
 
 def _validar_fotos(archivos):
@@ -286,14 +294,15 @@ def fotos_paso(request, pid):
     archivos = request.FILES.getlist("fotos")
     if not archivos:
         return Response({"fotos": "Elige una foto."}, status=400)
-    if n.fotos.filter(video="").count() + len(archivos) > MAX_FOTOS:
-        return Response({"fotos": f"Máximo {MAX_FOTOS} fotos por paso."}, status=400)
+    despues = _es_despues(request)  # antes y después tienen cada uno su límite de 3
+    if n.fotos.filter(video="", despues=despues).count() + len(archivos) > MAX_FOTOS:
+        return Response({"fotos": f"Máximo {MAX_FOTOS} fotos" + (" del después." if despues else " por paso.")}, status=400)
     error = _validar_fotos(archivos)
     if error:
         return Response({"fotos": error}, status=400)
-    _guardar_fotos(n, archivos)
+    _guardar_fotos(n, archivos, despues)
     Flujo.objects.filter(pk=n.flujo_id).update(updated_at=n.updated_at)
-    return Response([{"id": f.id, "url": _foto_url(f), "tipo": "video" if f.video else "foto"} for f in n.fotos.all()], status=201)
+    return Response(_lista_fotos(n), status=201)
 
 
 @api_view(["DELETE"])
@@ -301,9 +310,13 @@ def fotos_paso(request, pid):
 def foto_borrar(request, fid):
     if not has_role(request.user, Role.CALIDAD):
         return Response({"detail": "Necesitas rol de Calidad o de editor."}, status=403)
-    f = ReporteFoto.objects.filter(pk=fid).first()
+    f = ReporteFoto.objects.select_related("nodo").filter(pk=fid).first()
     if not f:
         return Response(status=404)
+    if f.nodo.estado == "resuelto" and f.nodo.tipo in ("problema", "kaizen"):
+        return Response({"detail": "Es evidencia de un finding cerrado: para quitarla, primero reábrelo."}, status=400)
+    audit.log("evidencia_borrada", f.nodo.flujo, user=request.user, object_repr=f"{f.nodo.folio or f.nodo.texto} · {'video' if f.video else 'foto'}",
+              changes={"archivo": (f.video or f.imagen).name, "despues": f.despues})
     (f.video or f.imagen).delete(save=False)
     f.delete()
     return Response(status=204)
@@ -341,13 +354,14 @@ def video_paso(request, pid):
     ext = _es_video(a)
     if not ext:
         return Response({"video": "Usa un video MP4, MOV o WebM."}, status=400)
-    if n.fotos.exclude(video="").exists():
+    despues = _es_despues(request)
+    if n.fotos.exclude(video="").filter(despues=despues).exists():
         return Response({"video": "Ya tiene un video. Quítalo para subir otro."}, status=400)
     from django.core.files import File
 
-    ReporteFoto.objects.create(nodo=n, video=File(a, name=f"{n.folio or n.id}{ext}"))
+    ReporteFoto.objects.create(nodo=n, despues=despues, video=File(a, name=f"{n.folio or n.id}{ext}"))
     Flujo.objects.filter(pk=n.flujo_id).update(updated_at=n.updated_at)
-    return Response([{"id": f.id, "url": _foto_url(f), "tipo": "video" if f.video else "foto"} for f in n.fotos.all()], status=201)
+    return Response(_lista_fotos(n), status=201)
 
 
 UNIDAD_MIN = {"min": 1, "h": 60, "d": 1440}
@@ -358,13 +372,14 @@ UNIDAD_MIN = {"min": 1, "h": 60, "d": 1440}
 def recorrido_paso(request, fid):
     """Modo recorrido: {carril, texto, tipo, tiempo_min, valor, anterior?} crea el paso en la siguiente columna libre de la
     cuadrícula, dentro de su área, conectado al anterior (el último del recorrido o, si no se indica, el último del flujo)."""
-    if not has_role(request.user, Role.EDITOR):
-        return Response({"detail": "Necesitas rol de editor."}, status=403)
     from .models import Carril
+    from .permisos import puede_recorrer
 
     f = Flujo.objects.filter(pk=fid).first()
     if not f:
         return Response({"detail": "Ese flujo no existe."}, status=404)
+    if not puede_recorrer(request.user, f):
+        return Response({"detail": "Necesitas rol de Calidad o de editor de este flujo."}, status=403)
     d = request.data
     texto = (d.get("texto") or "").strip()[:300]
     if not texto:
@@ -422,13 +437,14 @@ def reordenar(request, pid):
     """Recorrido: mover un paso a otro lugar del flujo. {despues_de: id del paso que queda antes, carril?: id}.
     Se quita de donde estaba (las flechas que entraban se unen con las que salían) y se inserta después del paso indicado;
     luego se acomoda el flujo en la cuadrícula."""
-    if not has_role(request.user, Role.EDITOR):
-        return Response({"detail": "Necesitas rol de editor."}, status=403)
     from .models import Carril
+    from .permisos import puede_recorrer
 
     n = Nodo.objects.select_related("flujo").filter(pk=pid).first()
     if not n or n.tipo not in analisis.PASOS:
         return Response({"detail": "Ese paso no existe."}, status=404)
+    if not puede_recorrer(request.user, n.flujo):
+        return Response({"detail": "Necesitas rol de Calidad o de editor de este flujo."}, status=403)
     if n.tipo == "inicio":
         return Response({"detail": "El inicio no se mueve."}, status=400)
     f = n.flujo
@@ -471,6 +487,10 @@ def archivo_documento(request, pid):
     n = Nodo.objects.filter(pk=pid, tipo=Nodo.Tipo.DOCUMENTO).first()
     if not n:
         return Response({"detail": "Esa nota de documento no existe."}, status=404)
+    from .permisos import puede_editar
+
+    if not puede_editar(request.user, n.flujo):
+        return Response({"detail": "Solo los editores de este flujo cambian sus documentos."}, status=403)
     if request.method == "DELETE":
         if n.archivo:
             n.archivo.delete(save=False)

@@ -11,6 +11,8 @@ const Lienzos = lazy(() => import("./pages/Lienzos"));
 const Lienzo = lazy(() => import("./pages/Lienzo"));
 const Problemas = lazy(() => import("./pages/Problemas"));
 const ConectarClaude = lazy(() => import("./pages/ConectarClaude"));
+const Unirse = lazy(() => import("./pages/Unirse"));
+const Galeria = lazy(() => import("./pages/Galeria"));
 const ImprovementDashboard = lazy(() => import("./pages/ImprovementDashboard"));
 const Processes = lazy(() => import("./pages/Processes"));
 const ProcessPage = lazy(() => import("./pages/ProcessPage"));
@@ -44,11 +46,12 @@ export default function App() {
   // Páginas públicas: entrar, registrarse, activar cuenta, aceptar invitación
   if (loc.pathname === "/login") return <Login />;
   if (loc.pathname === "/registro") return <Registro />;
-  if (loc.pathname.startsWith("/verificar/") || loc.pathname.startsWith("/invitacion/"))
+  if (loc.pathname.startsWith("/verificar/") || loc.pathname.startsWith("/invitacion/") || loc.pathname.startsWith("/unirse/"))
     return (
       <Routes>
         <Route path="/verificar/:token" element={<Verificar />} />
         <Route path="/invitacion/:token" element={<Invitacion />} />
+        <Route path="/unirse/:codigo" element={<Suspense fallback={null}><Unirse /></Suspense>} />
       </Routes>
     );
   if (!me.authenticated) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
@@ -92,6 +95,7 @@ export default function App() {
             <Route path="/mis-reportes" element={<MisReportes />} />
             <Route path="/lista-maestra" element={<ListaMaestra />} />
             <Route path="/claude" element={<ConectarClaude />} />
+            <Route path="/comunidad" element={<Galeria />} />
             <Route path="/control" element={<ProcessControl />} />
             <Route path="/indicators/:id" element={<IndicatorPage />} />
           </>

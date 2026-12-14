@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronLeft, ChevronRight, MonitorSmartphone, PenLine, Printer, X } from "lucide-react";
@@ -46,7 +46,8 @@ export default function InstruccionTrabajo() {
   const puestos = [...new Set(pasos.map((n) => n.responsable).filter(Boolean))];
   const foto = (n: any) => (n.fotos || []).find((x: any) => x.tipo !== "video");
 
-  if (estacion) return <ModoEstacion pasos={pasos} codigo={codigo} titulo={f.nombre} f={f} u={u} onSalir={() => setEstacion(false)} />;
+  const revTxt = elegida ? `${rev2(elegida.numero)} · ${ESTADO_REV[elegida.estado]}` : "Borrador";
+  if (estacion) return <ModoEstacion pasos={pasos} codigo={codigo} titulo={f.nombre} f={f} u={u} revTxt={revTxt} aviso={marca} onSalir={() => setEstacion(false)} />;
 
   return (
     <div className="min-h-full bg-slate-100 print:bg-white">
@@ -61,6 +62,12 @@ export default function InstruccionTrabajo() {
         <button className="btn btn-sm ml-auto" onClick={() => setEstacion(true)} title="Un paso por pantalla, letra grande, para la tableta en el puesto"><MonitorSmartphone size={14} /><span className="hidden sm:inline"> Modo estación</span></button>
         <button className="btn btn-primary btn-sm" onClick={() => window.print()}><Printer size={14} /><span className="hidden sm:inline"> Imprimir / PDF</span></button>
       </div>
+      {vigente && elegida && pedida !== "borrador" && new Date(vivo.data.updated_at) > new Date(vigente.aprobado_en || vigente.vigente_desde || 0) && (
+        <div className="no-print mx-auto mt-3 flex max-w-[21.6cm] flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+          Hay cambios sin aprobar después de esta versión.
+          <button className="font-semibold underline" onClick={() => setSp({ rev: "borrador" })}>Ver el borrador</button>
+        </div>
+      )}
 
       <article className="relative mx-auto max-w-[21.6cm] bg-white p-3 text-[12px] leading-snug text-slate-800 sm:my-5 sm:p-6 sm:shadow print:m-0 print:max-w-none print:p-0 print:shadow-none">
         <ImpresionControlada empresa={empresa.name} pie={`${codigo} · ${rev2(elegida?.numero)} · ${f.nombre}`} controlado={controlado} marca={marca} />
@@ -146,25 +153,36 @@ function EditarIT({ f, onCerrar, onListo }: { f: any; onCerrar: () => void; onLi
 }
 
 /** Modo estación: un paso por pantalla, foto grande y letra grande; se avanza tocando o deslizando. */
-function ModoEstacion({ pasos, codigo, titulo, f, u, onSalir }: { pasos: any[]; codigo: string; titulo: string; f: any; u: string; onSalir: () => void }) {
+function ModoEstacion({ pasos, codigo, titulo, f, u, revTxt, aviso, onSalir }: { pasos: any[]; codigo: string; titulo: string; f: any; u: string; revTxt: string; aviso: string; onSalir: () => void }) {
   const [i, setI] = useState(-1);  // -1 = portada con seguridad y EPP
   const [x0, setX0] = useState<number | null>(null);
+  // la tableta del puesto no se apaga mientras la instrucción está abierta
+  useEffect(() => {
+    let lock: any = null;
+    const pedir = async () => { try { lock = await (navigator as any).wakeLock?.request("screen"); } catch { /* sin permiso: sigue igual */ } };
+    pedir();
+    const vis = () => document.visibilityState === "visible" && pedir();
+    document.addEventListener("visibilitychange", vis);
+    return () => { document.removeEventListener("visibilitychange", vis); lock?.release?.().catch(() => {}); };
+  }, []);
   const ir = (d: number) => setI((k) => Math.max(-1, Math.min(pasos.length - 1, k + d)));
   const n = i >= 0 ? pasos[i] : null;
   const foto = n && (n.fotos || []).find((x: any) => x.tipo !== "video");
   const video = n && (n.fotos || []).find((x: any) => x.tipo === "video");
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-900 text-white" onTouchStart={(e) => setX0(e.touches[0].clientX)}
+    <div className="flex min-h-[100dvh] flex-col bg-slate-900 text-white" onTouchStart={(e) => setX0((e.target as HTMLElement).closest("video") ? null : e.touches[0].clientX)}
       onTouchEnd={(e) => { if (x0 != null) { const d = e.changedTouches[0].clientX - x0; if (Math.abs(d) > 50) ir(d < 0 ? 1 : -1); } setX0(null); }}>
       <div className="flex items-center gap-3 bg-navy px-4 py-3">
         <button onClick={onSalir} aria-label="Salir" className="grid h-11 w-11 place-items-center rounded-full bg-white/10"><X size={22} /></button>
-        <div className="min-w-0 flex-1"><div className="font-mono text-[13px] text-navy-100">{codigo}</div><b className="block truncate text-[18px]">{titulo}</b></div>
+        <div className="min-w-0 flex-1"><div className="font-mono text-[13px] text-navy-100">{codigo} · {revTxt}</div><b className="block truncate text-[18px]">{titulo}</b></div>
         <span className="text-[16px] font-bold">{i >= 0 ? `${i + 1} / ${pasos.length}` : "Antes de empezar"}</span>
       </div>
+      {aviso && <div className="bg-red-600 px-4 py-2 text-center text-[16px] font-bold">⚠ {aviso}: no es la instrucción aprobada</div>}
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
         {!n ? (
           <div className="w-full max-w-3xl space-y-4 text-[22px]">
             {lineas(f.it_seguridad).length > 0 && <div className="rounded-xl border-4 border-red-500 p-4"><b className="text-red-300">⚠ Seguridad</b><ul className="mt-1 list-disc pl-6">{lineas(f.it_seguridad).map((x, k) => <li key={k}>{x}</li>)}</ul></div>}
+            {lineas(f.it_calidad).length > 0 && <div className="rounded-xl border-2 border-sky-400 p-4"><b className="text-sky-300">◆ Puntos clave de calidad</b><ul className="mt-1 list-disc pl-6">{lineas(f.it_calidad).map((x, k) => <li key={k}>{x}</li>)}</ul></div>}
             {lineas(f.it_epp).length > 0 && <div className="rounded-xl border-2 border-white/30 p-4"><b>Equipo de protección</b><ul className="mt-1 list-disc pl-6">{lineas(f.it_epp).map((x, k) => <li key={k}>{x}</li>)}</ul></div>}
             <p className="text-center text-[18px] text-white/70">{pasos.length} pasos · toca «Siguiente» para empezar</p>
           </div>

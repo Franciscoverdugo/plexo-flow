@@ -1,3 +1,4 @@
+import { I18nProvider, detectar } from "./i18n";
 import { createContext, ReactNode, useContext } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get, post } from "./api";
@@ -24,7 +25,7 @@ const AuthCtx = createContext<Ctx | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["me"], queryFn: () => get<Me>("/auth/me/"), staleTime: 60_000 });
-  if (q.isLoading) return <div className="p-10 text-slate-500">Cargando…</div>;
+  if (q.isLoading) return <div className="p-10 text-slate-500">{detectar() === "en" ? "Loading…" : "Cargando…"}</div>;
   const me: Me = q.data || { authenticated: false, role: "guest" };
   const ctx: Ctx = {
     me,
@@ -37,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.location.href = `${import.meta.env.BASE_URL}login`;
     },
   };
-  return <AuthCtx.Provider value={ctx}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={ctx}><I18nProvider perfil={(me as any).idioma} autenticado={me.authenticated}>{children}</I18nProvider></AuthCtx.Provider>;
 }
 
 export function useAuth() {

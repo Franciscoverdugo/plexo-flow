@@ -18,7 +18,7 @@ import { EncabezadoControlado, Firmas, ImpresionControlada, type Empresa } from 
  * - Borrador: el flujo como está hoy en el lienzo, marcado como copia no controlada.
  */
 
-const PASOS = new Set(["paso", "decision", "inicio", "fin", "espera", "sistema", "subproceso", "transporte", "almacen"]);
+const PASOS = new Set(["paso", "decision", "inicio", "fin", "espera", "sistema", "subproceso", "transporte", "almacen", "inspeccion"]);
 const TIPO: Record<string, string> = { inspeccion: "Inspección", paso: "Operación", decision: "Decisión", inicio: "Inicio", fin: "Fin", espera: "Espera", sistema: "Sistema", subproceso: "Subproceso", transporte: "Transporte", almacen: "Almacén" };
 const VALOR: Record<string, string> = { va: "VA · agrega valor", necesario: "NNVA · necesario", desperdicio: "NVA · desperdicio" };
 const MEDIO: Record<string, string> = { sistema: "Sistema", papel: "Papel", ambos: "Sistema y papel" };
@@ -163,7 +163,7 @@ export default function DocumentoFlujo() {
 
   return (
     <div className="flex min-h-full flex-col bg-slate-100 lg:flex-row print:block print:bg-white">
-      <PanelControl flujo={vivo.data} revs={revs.data} elegida={elegida} vigente={vigente} ver={ver} puedeEditar={can("editor")} puedeAprobar={can("owner")} />
+      <PanelControl flujo={vivo.data} revs={revs.data} elegida={elegida} vigente={vigente} ver={ver} puedeEditar={can("editor")} puedeAprobar={!!me.is_ci_reviewer} />
       <div className="min-w-0 flex-1 overflow-auto print:overflow-visible">
         <Documento datos={datos} rev={elegida} revs={revs.data} empresa={{ name: me.organization?.name || "", logo: (me.organization as any)?.logo }} />
       </div>
@@ -237,7 +237,7 @@ function PanelControl({ flujo, revs, elegida, vigente, ver, puedeEditar, puedeAp
                   )}
                   <p className="text-[11.5px] text-slate-500">Firmar pide tu contraseña: queda registrado quién, cuándo y una huella del contenido.</p>
                 </div>
-              ) : <p className="mt-2 text-[12px] text-slate-500">{pendiente.revisado_por ? "Falta que la apruebe el dueño de proceso o un administrador." : "Falta que alguien con rol de editor o más la revise."}</p>}
+              ) : <p className="mt-2 text-[12px] text-slate-500">{pendiente.revisado_por ? "Falta que la apruebe un Black Belt o un administrador (otra persona, no quien la elaboró)." : "Falta que la revise alguien con rol de editor o más (otra persona, no quien la elaboró)."}</p>}
             </div>
           ) : puedeEditar && (
             <div className="rounded border border-slate-200 p-2.5">
@@ -281,7 +281,7 @@ function CambiosRev({ id }: { id: number }) {
       <button type="button" className="font-semibold text-navy underline" onClick={() => setVer(!ver)}>{ver ? "Ocultar cambios" : "Ver qué cambió"}</button>
       {ver && q.data && (
         <ul className="mt-1 space-y-0.5 text-slate-700">
-          {q.data.cambios.length ? q.data.cambios.map((c: any, i: number) => <li key={i}>• {c.texto}</li>) : <li className="text-slate-500">Sin cambios en el diagrama.</li>}
+          {q.data.cambios.length ? q.data.cambios.map((c: any, i: number) => <li key={i}>• {c.texto}</li>) : <li className="text-slate-500">Sin cambios.</li>}
         </ul>
       )}
     </div>

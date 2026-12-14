@@ -12,6 +12,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.51.0",
     "@xyflow/react": "^12.3.6",
+    "html-to-image": "1.11.11",
     "lucide-react": "^0.400.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
