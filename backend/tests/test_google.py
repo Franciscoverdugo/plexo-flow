@@ -37,14 +37,14 @@ def test_credencial_falsa_se_rechaza(settings):
 def test_cuenta_enlazada_entra_como_su_usuario(google):
     from rest_framework.test import APIClient
     org = Organization.crear("Plexo")
-    juan = make_user("dueno@empresa.test", "admin", org)
-    juan.first_name = "Pat"; juan.save()
-    Profile.objects.filter(user=juan).update(google_email="pat.personal@gmail.test")
+    dueno = make_user("dueno@empresa.test", "admin", org)
+    dueno.first_name = "Pat"; dueno.save()
+    Profile.objects.filter(user=dueno).update(google_email="pat.personal@gmail.test")
     google["t1"] = {"iss": "https://accounts.google.com", "sub": "111", "email": "pat.personal@gmail.test", "email_verified": True, "name": "Pat V"}
     c = APIClient()
     r = c.post("/api/v1/auth/google/", {"credential": "t1"}, format="json")
     assert r.status_code == 200 and r.data["username"] == "dueno@empresa.test" and r.data["organization"]["name"] == "Plexo"
-    assert r.data["role"] == "admin" and Profile.objects.get(user=juan).google_sub == "111"
+    assert r.data["role"] == "admin" and Profile.objects.get(user=dueno).google_sub == "111"
     # otra identidad de Google con el mismo correo enlazado ya no entra
     google["t2"] = {**google["t1"], "sub": "999"}
     assert APIClient().post("/api/v1/auth/google/", {"credential": "t2"}, format="json").status_code == 400
