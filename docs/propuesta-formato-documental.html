@@ -1,0 +1,288 @@
+<title>Formato documental Plexo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: una columna de lectura con "hojas" de papel controlado como maquetas; en celular la hoja se vuelve tarjetas apiladas. */
+:root {
+  --navy: #1a365d; --navy-2: #2c4a78; --gold: #c8a84e;
+  --bg: #eef1f5; --surface: #ffffff; --ink: #172033; --muted: #5b667a; --line: #cfd6e0; --soft: #f5f7fa;
+  --va: #16a34a; --nnva: #d97706; --nva: #dc2626;
+  --f-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1724; --surface: #18233a; --ink: #e6ebf3; --muted: #9aa6ba; --line: #2d3b55; --soft: #1e2b44; --navy-2: #8fb0e6; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0f1724; --surface: #18233a; --ink: #e6ebf3; --muted: #9aa6ba; --line: #2d3b55; --soft: #1e2b44; --navy-2: #8fb0e6; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
+.wrap { max-width: 1040px; margin: 0 auto }
+header.top { background: var(--navy); color: #fff; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 28px; margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding: calc(env(safe-area-inset-top, 0px) + 28px) max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px)) }
+header.top .wrap { display: grid; gap: 6px }
+.eyebrow { font: 600 11px/1 var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold) }
+h1 { font: 700 clamp(26px, 5vw, 38px)/1.1 var(--f-display); margin: 0; text-wrap: balance }
+header.top p { margin: 4px 0 0; color: #c9d5ea; max-width: 62ch }
+.estado { display: inline-flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; color: #fff }
+.estado b { background: var(--gold); color: var(--navy); border-radius: 4px; padding: 2px 8px; font-size: 12px }
+h2 { font: 700 22px/1.2 var(--f-display); margin: 40px 0 6px; color: var(--ink); text-wrap: balance }
+h2 small { display: block; font: 600 11px/1.6 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) }
+h3 { font: 700 15px/1.3 var(--f-body); margin: 18px 0 6px }
+p.lead { color: var(--muted); max-width: 68ch; margin: 0 0 14px }
+.grid2 { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) }
+.grid2 > * { min-width: 0 }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px }
+.card h3 { margin-top: 0 }
+.card ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px }
+.tag { font: 500 11px/1 var(--f-mono); color: var(--muted) }
+
+/* ---------- la hoja controlada (siempre papel blanco: así se imprime) ---------- */
+.hoja { background: #fff; color: #172033; border: 1px solid #c3ccd8; border-radius: 3px; box-shadow: 0 6px 24px rgba(16,30,60,.12); padding: 22px; margin: 14px 0; font-size: 12px }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch }
+.enc { display: grid; grid-template-columns: 170px 1fr 1fr 1fr; border: 1.5px solid #1a365d; min-width: 640px }
+.enc > div { border: .5px solid #9fb0c8; padding: 6px 8px; min-width: 0 }
+.enc .logo { grid-row: span 3; display: grid; align-content: center; gap: 2px; background: #1a365d; color: #fff }
+.enc .logo b { font: 700 17px var(--f-display) } .enc .logo b span { color: #c8a84e }
+.enc .logo small { color: #c9d5ea; font-size: 10px }
+.enc .titulo { grid-column: span 3; font: 700 15px var(--f-display); color: #1a365d }
+.k { display: block; font: 600 9px/1.2 var(--f-body); letter-spacing: .1em; text-transform: uppercase; color: #6a7488 }
+.v { font: 600 12px var(--f-body) } .mono { font-family: var(--f-mono); font-size: 11.5px }
+.vig { color: #15803d } .firmas { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; border: 1px solid #9fb0c8; min-width: 640px }
+.firmas > div { padding: 6px 8px; border-right: 1px solid #c3ccd8 } .firmas > div:last-child { border: 0 }
+.pie { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #c3ccd8; margin-top: 14px; padding-top: 6px; color: #6a7488; font-size: 10px; min-width: 0; flex-wrap: wrap }
+.sec { font: 700 12.5px var(--f-display); color: #1a365d; border-bottom: 2px solid #1a365d; margin: 16px 0 6px; padding-bottom: 2px }
+
+/* hoja de proceso */
+table.hp { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 11.5px; font-variant-numeric: tabular-nums }
+.hp th, .hp td { border: 1px solid #b8c3d3; padding: 4px 6px; vertical-align: middle; text-align: left }
+.hp th { background: #1a365d; color: #fff; font-weight: 600; font-size: 10.5px; letter-spacing: .02em }
+.hp th.sym, .hp td.sym { width: 26px; text-align: center; padding: 2px }
+.hp td.sym svg { display: block; margin: auto }
+.hp tr.dem td { background: #fdf2f2; color: #7f1d1d } .hp tr.dem td.act { font-style: italic }
+.hp td.num { font-weight: 700; color: #1a365d; text-align: center; width: 26px }
+.hp td.t { text-align: right; width: 54px }
+.hp tfoot td { background: #f1f4f8; font-weight: 700 }
+.chip { display: inline-block; min-width: 38px; text-align: center; border-radius: 3px; padding: 1px 5px; font: 700 10px/1.5 var(--f-body); color: #fff }
+.c-va { background: var(--va) } .c-nnva { background: var(--nnva) } .c-nva { background: var(--nva) }
+.on { color: #1a365d; font-weight: 700 }
+.resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px }
+.resumen > div { border: 1px solid #c3ccd8; border-radius: 3px; padding: 6px 8px }
+.barra { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 4px }
+
+/* teléfono */
+.telefonos { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-start }
+.tel { width: 320px; max-width: 100%; border: 10px solid #1b2333; border-radius: 34px; background: #f5f7fa; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.18); color: #172033 }
+.tel .barra-app { background: #1a365d; color: #fff; padding: 10px 14px 8px; font: 700 13px var(--f-display) }
+.tel .barra-app small { display: block; font: 500 10px var(--f-mono); color: #c9d5ea }
+.tel .cuerpo { padding: 10px; display: grid; gap: 8px; max-height: 560px; overflow: hidden }
+.paso { background: #fff; border: 1px solid #d3dae5; border-radius: 10px; padding: 9px 10px; display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 8px; align-items: center }
+.paso .n { width: 24px; height: 24px; border-radius: 50%; background: #c8a84e; color: #1a365d; font: 700 11px/24px var(--f-body); text-align: center }
+.paso b { font-size: 13px; line-height: 1.25 } .paso .meta { grid-column: 2 / 4; font-size: 11px; color: #5b667a; display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.espera { margin-left: 36px; font-size: 11px; color: #b91c1c; display: flex; align-items: center; gap: 6px }
+.tabs { display: flex; background: #fff; border-top: 1px solid #d3dae5 } .tabs span { flex: 1; text-align: center; padding: 8px 0 10px; font-size: 10.5px; font-weight: 600; color: #5b667a }
+.tabs span.act { color: #1a365d; box-shadow: inset 0 2px 0 #c8a84e }
+.leyenda { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 12.5px; color: var(--muted); margin-top: 8px }
+.leyenda span { display: inline-flex; gap: 6px; align-items: center }
+.leyenda svg { flex: none }
+.plantillas { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) }
+.plantillas > * { min-width: 0 }
+.pl .cod { font: 500 12px var(--f-mono); color: var(--navy-2) }
+.pl ol { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted) }
+table.cod { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13.5px; background: var(--surface) }
+.cod th, .cod td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top }
+.cod th { background: var(--soft); font-weight: 600 }
+.decidir { counter-reset: d; display: grid; gap: 10px }
+.decidir li { list-style: none; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px }
+.decidir li b { display: block }
+.decidir { padding: 0; margin: 0 }
+.nota { font-size: 13px; color: var(--muted); max-width: 72ch }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <span class="eyebrow">Propuesta para aprobación · Plexo Flow</span>
+    <h1>Formato documental Plexo</h1>
+    <p>Cómo se ven y se controlan los documentos que genera Plexo Flow: una sola identidad, alineada a ANSI/ISO/ASQ Q9001-2015 (7.5) e ISO 10013, que se lee igual de bien impresa, en la computadora y en el celular.</p>
+    <span class="estado"><b>Borrador</b> El dueño decide qué se aprueba antes de construirlo</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+<h2><small>1 · Principios</small>Lo que todo documento Plexo cumple</h2>
+<div class="grid2">
+  <div class="card"><h3>Controlado</h3><ul><li>Código, revisión, estado y vigencia en cada hoja.</li><li>Elaboró, revisó y aprobó con firma electrónica.</li><li>Historial de cambios y «copia no controlada» al imprimir.</li></ul></div>
+  <div class="card"><h3>Industrial</h3><ul><li>Símbolos de proceso ASME: operación, transporte, inspección, demora y almacén.</li><li>Cada actividad con su clase de valor: VA, NNVA o NVA.</li><li>Tiempos, área y responsable en cada renglón.</li></ul></div>
+  <div class="card"><h3>Legible en cualquier pantalla</h3><ul><li>En el celular el flujo se lee como lista vertical de pasos, sin mover el lienzo.</li><li>El lienzo queda como modo de edición.</li><li>Impreso: carta, encabezado en cada hoja, página X de Y.</li></ul></div>
+</div>
+
+<h2><small>2 · Encabezado controlado</small>Lo primero que ve cualquiera que abra el documento</h2>
+<p class="lead">Mismo bloque en procedimientos, instructivos, hojas de proceso y registros. El color del estado cambia solo: verde vigente, ámbar en revisión, rojo borrador.</p>
+<div class="hoja">
+  <div class="scroll">
+    <div class="enc">
+      <div class="logo"><b>Plexo <span>Flow</span></b><small>Planta textil (ejemplo)</small><small>Sistema de gestión de calidad</small></div>
+      <div class="titulo"><span class="k">Hoja de proceso</span>Del pedido al embarque</div>
+      <div><span class="k">Código</span><span class="v mono">HP-PRD-001</span></div>
+      <div><span class="k">Revisión</span><span class="v">02</span></div>
+      <div><span class="k">Estado</span><span class="v vig">● Vigente</span></div>
+      <div><span class="k">Vigente desde</span><span class="v">13 dic 2026</span></div>
+      <div><span class="k">Próxima revisión</span><span class="v">13 dic 2027</span></div>
+      <div><span class="k">Dueño del proceso</span><span class="v">Gerente de planta</span></div>
+    </div>
+    <div class="firmas">
+      <div><span class="k">Elaboró</span><span class="v">Sofía Rivas · Planeación</span><br><span class="mono" style="color:#6a7488">10 dic 2026 · firma electrónica</span></div>
+      <div><span class="k">Revisó</span><span class="v">Diego Salas · Calidad</span><br><span class="mono" style="color:#6a7488">12 dic 2026 · firma electrónica</span></div>
+      <div><span class="k">Aprobó</span><span class="v">Gerente de planta</span><br><span class="mono" style="color:#6a7488">13 dic 2026 · firma electrónica</span></div>
+    </div>
+  </div>
+  <div class="pie"><span>HP-PRD-001 · Rev. 02 · Copia impresa no controlada: verifica la revisión vigente en Plexo Flow</span><span>Página 1 de 3</span></div>
+</div>
+
+<h2><small>3 · La vista del flujo como documento</small>Hoja de proceso numerada</h2>
+<p class="lead">Es la forma «documento» de cada flujo, la que se abre primero en el celular. Cada renglón es una actividad del lienzo con su número, su símbolo ASME y su clase de valor. Las esperas salen como renglones de demora en rojo: ahí se ve el desperdicio. Datos del flujo textil de ejemplo.</p>
+
+<div class="leyenda" aria-label="Símbolos">
+  <span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#1a365d" stroke-width="2"/></svg>Operación</span>
+  <span><svg width="22" height="18" viewBox="0 0 22 18"><path d="M2 6h11V2l7 7-7 7v-4H2z" fill="none" stroke="#1a365d" stroke-width="2" stroke-linejoin="round"/></svg>Transporte</span>
+  <span><svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="none" stroke="#1a365d" stroke-width="2"/></svg>Inspección</span>
+  <span><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 2h6a7 7 0 0 1 0 14H3z" fill="none" stroke="#dc2626" stroke-width="2"/></svg>Demora</span>
+  <span><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 3h14L9 16z" fill="none" stroke="#1a365d" stroke-width="2" stroke-linejoin="round"/></svg>Almacén</span>
+</div>
+
+<h3>En computadora e impresa</h3>
+<div class="hoja">
+  <div class="sec">Hoja de proceso · Del pedido al embarque</div>
+  <div class="scroll">
+  <table class="hp">
+    <thead><tr><th>#</th><th class="sym">○</th><th class="sym">⇨</th><th class="sym">□</th><th class="sym">D</th><th class="sym">▽</th><th>Actividad</th><th>Área · responsable</th><th class="t">Tiempo (h)</th><th>Valor</th><th>Registro</th></tr></thead>
+    <tbody id="hp"></tbody>
+    <tfoot><tr><td colspan="6">Totales</td><td colspan="2" id="tot-txt"></td><td class="t" id="tot-h"></td><td colspan="2" id="tot-v"></td></tr></tfoot>
+  </table>
+  </div>
+  <div class="resumen">
+    <div><span class="k">De punta a punta</span><span class="v">105.2 h</span></div>
+    <div><span class="k">Valor agregado</span><span class="v" style="color:#c2410c">23.8 % del tiempo</span>
+      <div class="barra"><div style="width:23.8%;background:var(--va)"></div><div style="width:9.7%;background:var(--nnva)"></div><div style="width:66.5%;background:var(--nva)"></div></div></div>
+    <div><span class="k">Tiempo VA / NNVA / NVA</span><span class="v">25 / 10.2 / 70 h</span></div>
+    <div><span class="k">Cuello de botella</span><span class="v">6 · Tejer metros (40 h)</span></div>
+  </div>
+  <div class="pie"><span>HP-PRD-001 · Rev. 02 · Copia impresa no controlada</span><span>Página 2 de 3</span></div>
+</div>
+
+<h3>En el celular</h3>
+<p class="nota">La misma hoja, en tarjetas verticales que se leen con el pulgar: número, símbolo, actividad, área, tiempo y valor. Las esperas aparecen entre pasos. Abajo: Documento · Lienzo (editar) · Análisis · Problemas.</p>
+<div class="telefonos">
+  <div class="tel" aria-label="Maqueta en celular: hoja de proceso">
+    <div class="barra-app">Del pedido al embarque<small>HP-PRD-001 · Rev. 02 · ● Vigente</small></div>
+    <div class="cuerpo" id="cel"></div>
+    <div class="tabs"><span class="act">Documento</span><span>Lienzo</span><span>Análisis</span><span>Problemas</span></div>
+  </div>
+  <div class="tel" aria-label="Maqueta en celular: encabezado y firmas">
+    <div class="barra-app">Del pedido al embarque<small>HP-PRD-001 · Rev. 02 · ● Vigente</small></div>
+    <div class="cuerpo">
+      <div class="paso" style="grid-template-columns:1fr"><span class="k">Control del documento</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
+          <div><span class="k">Código</span><b class="mono">HP-PRD-001</b></div><div><span class="k">Revisión</span><b>02</b></div>
+          <div><span class="k">Vigente desde</span><b>13 dic 2026</b></div><div><span class="k">Próxima</span><b>13 dic 2027</b></div>
+          <div style="grid-column:span 2"><span class="k">Dueño</span><b>Gerente de planta</b></div>
+        </div></div>
+      <div class="paso" style="grid-template-columns:1fr;font-size:12px"><span class="k">Firmas</span>
+        <div>✔ Elaboró · Sofía Rivas · 10 dic</div><div>✔ Revisó · Diego Salas · 12 dic</div><div>✔ Aprobó · Gerente de planta · 13 dic</div></div>
+      <div class="paso" style="grid-template-columns:1fr;font-size:12px"><span class="k">Valor agregado</span>
+        <b style="font-size:20px;color:#c2410c">23.8 %</b>
+        <div class="barra"><div style="width:23.8%;background:var(--va)"></div><div style="width:9.7%;background:var(--nnva)"></div><div style="width:66.5%;background:var(--nva)"></div></div>
+        <div style="color:#5b667a">VA 25 h · NNVA 10.2 h · NVA 70 h</div></div>
+      <div class="paso" style="grid-template-columns:1fr;font-size:12px"><span class="k">Riesgos abiertos</span>
+        <div><span class="chip c-nva">5</span> Órdenes llegan incompletas a tejido</div><div><span class="chip c-nnva">3</span> Salida de hilo solo en papel</div></div>
+    </div>
+    <div class="tabs"><span class="act">Documento</span><span>Lienzo</span><span>Análisis</span><span>Problemas</span></div>
+  </div>
+</div>
+
+<h2><small>4 · Plantillas</small>Cuatro documentos, un mismo formato</h2>
+<p class="lead">Todos llevan el encabezado controlado, el pie con página y el historial de cambios. Cambia el cuerpo.</p>
+<div class="plantillas">
+  <div class="card pl"><h3>Procedimiento</h3><span class="cod">PRO-ÁREA-NNN</span>
+    <ol><li>Objetivo y alcance</li><li>Responsabilidades</li><li>Definiciones</li><li>Entradas y salidas (SIPOC)</li><li>Diagrama de carriles</li><li>Descripción de actividades</li><li>Registros</li><li>Indicadores</li><li>Riesgos y acciones</li><li>Referencias e historial</li></ol></div>
+  <div class="card pl"><h3>Instructivo de trabajo</h3><span class="cod">IT-ÁREA-NNN-NN</span>
+    <ol><li>Para qué paso del procedimiento es</li><li>Equipo, herramientas y EPP</li><li>Pasos numerados con foto o dibujo</li><li>Puntos críticos de calidad y seguridad</li><li>Qué hacer si algo sale mal</li><li>Registro que se llena</li></ol></div>
+  <div class="card pl"><h3>Hoja de proceso</h3><span class="cod">HP-ÁREA-NNN</span>
+    <ol><li>Tabla ASME de actividades y demoras</li><li>Tiempo y clase de valor por renglón</li><li>Resumen: totales por símbolo y por clase</li><li>Cuello de botella y oportunidades</li><li>Versión en tarjetas para celular</li></ol></div>
+  <div class="card pl"><h3>Registro de problema y acción</h3><span class="cod">REG-PA-AAAA-NNNN</span>
+    <ol><li>Qué pasó, dónde (flujo y paso) y cuándo</li><li>Severidad y contención inmediata</li><li>Causa raíz (5 porqués)</li><li>Acción, responsable y fecha</li><li>Verificación de eficacia y cierre</li></ol></div>
+</div>
+
+<h2><small>5 · Codificación y control</small>Cómo se nombra y se cuida cada documento</h2>
+<div class="scroll">
+<table class="cod">
+  <thead><tr><th>Elemento</th><th>Regla propuesta</th><th>Ejemplo</th></tr></thead>
+  <tbody>
+    <tr><td>Código</td><td>Tipo · área (3 letras) · consecutivo. El instructivo cuelga del procedimiento.</td><td class="mono">PRO-PRD-001 · IT-PRD-001-02</td></tr>
+    <tr><td>Revisión</td><td>Número de dos dígitos que sube con cada aprobación. Los borradores no tienen número.</td><td class="mono">Rev. 00 → 01 → 02</td></tr>
+    <tr><td>Estados</td><td>Borrador → En revisión → Vigente → Reemplazado (u Obsoleto).</td><td>Solo «Vigente» se usa para operar</td></tr>
+    <tr><td>Firmas</td><td>Elaboró (editor), revisó (editor o más), aprobó (dueño del proceso o administrador), con contraseña.</td><td>Aviso si aprueba quien elaboró</td></tr>
+    <tr><td>Distribución</td><td>La copia vigente vive en Plexo Flow. Impresa o en PDF es copia no controlada.</td><td>Leyenda en cada hoja</td></tr>
+    <tr><td>Conservación</td><td>Revisiones reemplazadas: se conservan 3 años. Registros: según la ficha del proceso.</td><td>Ajustable por empresa</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2><small>6 · Para aprobar</small>Lo que necesito que decidas</h2>
+<ol class="decidir">
+  <li><b>La hoja de proceso como vista principal en el celular.</b>El lienzo sigue para editar; al abrir un flujo en el teléfono se ve primero el documento.</li>
+  <li><b>Agregar «Transporte» y «Almacén» como tipos de pieza.</b>Hoy el lienzo tiene operación, decisión, espera y sistema; para los símbolos ASME completos faltan esos dos.</li>
+  <li><b>Codificación PRO / IT / HP / REG-PA con revisión de dos dígitos.</b>¿Te sirve o tu empresa ya usa otra regla?</li>
+  <li><b>Cuatro plantillas.</b>¿Agregamos alguna (por ejemplo, formato de registro en blanco o AMEF)?</li>
+  <li><b>El logo del encabezado.</b>Plexo Flow mientras la empresa no suba el suyo; ¿o el de la empresa desde el inicio?</li>
+</ol>
+<p class="nota" style="margin-top:16px">Alineado a ANSI/ISO/ASQ Q9001-2015 (4.4 y 7.5), ISO 10013 como guía de estructura y símbolos de proceso de ASME y BPMN 2.0. Esto describe el formato de los documentos; no certifica a la empresa ni a la app.</p>
+</main>
+
+<script>
+const S = {
+  op: '<svg width="16" height="16" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="#1a365d" stroke-width="2"/></svg>',
+  tr: '<svg width="20" height="16" viewBox="0 0 22 18"><path d="M2 6h11V2l7 7-7 7v-4H2z" fill="none" stroke="#1a365d" stroke-width="2" stroke-linejoin="round"/></svg>',
+  in: '<svg width="16" height="16" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="none" stroke="#1a365d" stroke-width="2"/></svg>',
+  de: '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M3 2h6a7 7 0 0 1 0 14H3z" fill="none" stroke="#dc2626" stroke-width="2"/></svg>',
+  al: '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M2 3h14L9 16z" fill="none" stroke="#1a365d" stroke-width="2" stroke-linejoin="round"/></svg>',
+};
+const COLS = ["op", "tr", "in", "de", "al"];
+const V = { va: ["VA", "c-va"], nnva: ["NNVA", "c-nnva"], nva: ["NVA", "c-nva"] };
+// Flujo textil de ejemplo: [#, símbolo, actividad, área · responsable, horas, valor, registro, espera antes del siguiente (h)]
+const pasos = [
+  [1, "al", "Pedido confirmado (entrada)", "Planeación", null, null, "Pedido en ERP", 0],
+  [2, "op", "Liberar orden de trabajo", "Planeación · planeador", 1, "nnva", "Sistema y papel", 8],
+  [3, "tr", "Surtir hilo a urdido", "Almacén · almacenista", 2, "nnva", "Vale en papel", 6],
+  [4, "op", "Urdir plegador", "Urdido · operador", 6, "va", "Hoja de urdido", 10],
+  [5, "in", "¿Orden lista para tejer?", "Tejido · supervisor", 0.2, "nnva", "—", 0],
+  [6, "op", "Tejer metros de la orden", "Tejido · tejedor", 16, "va", "Sistema y papel", 24],
+  [7, "in", "Revisar y clasificar defectos", "Revisado · inspector", 4, "nnva", "Reporte de defectos", 12],
+  [8, "op", "Aplicar acabado", "Acabado · operador", 3, "va", "Sistema", 4],
+  [9, "op", "Empacar y documentar embarque", "Embarque · empacador", 3, "nnva", "Lista de empaque", 6],
+  [10, "al", "Tela embarcada (salida)", "Embarque", null, null, "Factura y guía", 0],
+];
+const fila = (cols, actividad, area, h, v, reg, clase, num) =>
+  `<tr class="${clase || ""}"><td class="num">${num ?? ""}</td>${COLS.map((c) => `<td class="sym">${cols === c ? S[c] : ""}</td>`).join("")}
+   <td class="act">${actividad}</td><td>${area}</td><td class="t">${h ?? "—"}</td><td>${v ? `<span class="chip ${V[v][1]}">${V[v][0]}</span>` : "—"}</td><td>${reg}</td></tr>`;
+let html = "", cel = "", cuenta = { op: 0, tr: 0, in: 0, de: 0, al: 0 }, horas = 0;
+for (const [n, s, a, area, h, v, reg, esp] of pasos) {
+  cuenta[s]++; horas += h || 0;
+  html += fila(s, a, area, h, v, reg, "", n);
+  cel += `<div class="paso"><span class="n">${n}</span><b>${a}</b>${v ? `<span class="chip ${V[v][1]}">${V[v][0]}</span>` : "<span></span>"}
+    <span class="meta">${S[s]} ${area}${h != null ? ` · ${h} h` : ""}</span></div>`;
+  if (esp) {
+    cuenta.de++; horas += esp;
+    html += fila("de", `Espera antes del siguiente paso`, "—", esp, "nva", "—", "dem", "");
+    cel += `<div class="espera">${S.de} Espera ${esp} h · <span class="chip c-nva">NVA</span></div>`;
+  }
+}
+document.getElementById("hp").innerHTML = html;
+document.getElementById("cel").innerHTML = cel;
+document.getElementById("tot-txt").textContent = `${cuenta.op} operaciones · ${cuenta.tr} transporte · ${cuenta.in} inspecciones · ${cuenta.de} demoras · ${cuenta.al} almacén`;
+document.getElementById("tot-h").textContent = horas.toFixed(1);
+document.getElementById("tot-v").innerHTML = '<span class="chip c-va">VA 25</span> <span class="chip c-nnva">NNVA 10.2</span> <span class="chip c-nva">NVA 70</span>';
+</script>

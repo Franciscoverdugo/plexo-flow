@@ -1,0 +1,510 @@
+<title>Calidad en el piso</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Columna de lectura; pantallas de teléfono en tira (de lado en celular, rejilla en computadora); maquetas de tableta y computadora en marcos con desplazamiento propio. */
+:root {
+  --navy: #1a365d; --gold: #c8a84e; --bg: #eef1f5; --surface: #fff; --ink: #172033; --muted: #5b667a; --line: #cfd6e0; --soft: #f5f7fa;
+  --f-display: "Space Grotesk", "Inter", system-ui, sans-serif; --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --navy-txt: #1a365d;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f1724; --surface: #18233a; --ink: #e6ebf3; --muted: #9aa6ba; --line: #2d3b55; --soft: #1e2b44; --navy-txt: #9cc0ef; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0f1724; --surface: #18233a; --ink: #e6ebf3; --muted: #9aa6ba; --line: #2d3b55; --soft: #1e2b44; --navy-txt: #9cc0ef; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body); padding: 0 max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)) }
+.wrap { max-width: 1100px; margin: 0 auto }
+header.top { background: var(--navy); color: #fff; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 22px; padding: calc(env(safe-area-inset-top, 0px) + 26px) max(16px, env(safe-area-inset-right, 0px)) 26px max(16px, env(safe-area-inset-left, 0px)) }
+.eyebrow { font: 600 11px/1 var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold) }
+h1 { font: 700 clamp(26px, 5vw, 36px)/1.1 var(--f-display); margin: 6px 0 0; text-wrap: balance }
+header.top p { color: #c9d5ea; max-width: 66ch; margin: 8px 0 0 }
+nav.indice { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px }
+nav.indice a { font: 600 13px var(--f-body); color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 36px; display: inline-flex; align-items: center }
+h2 { font: 700 22px/1.2 var(--f-display); margin: 40px 0 6px; text-wrap: balance; scroll-margin-top: 12px }
+h2 .n { color: var(--gold); margin-right: 6px }
+p.lead { color: var(--muted); max-width: 70ch; margin: 0 0 14px }
+p.lead b { color: var(--ink) }
+.nota { color: var(--muted); font-size: 13.5px; max-width: 74ch }
+.tarjetas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) }
+.tarjetas > div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0 }
+.tarjetas b { display: block; font-size: 14.5px }
+.tarjetas span { color: var(--muted); font-size: 13.5px }
+
+/* Teléfono */
+.tira { display: flex; gap: 18px; overflow-x: auto; padding: 6px 2px 14px; scroll-snap-type: x mandatory }
+@media (min-width: 1000px) { .tira { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible } }
+.pantalla { scroll-snap-align: start; flex: 0 0 272px; min-width: 0 }
+.pantalla h3 { font: 600 12.5px/1.3 var(--f-body); color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em }
+.tel { width: 272px; max-width: 100%; height: 560px; border: 9px solid #1b2333; border-radius: 30px; background: #f5f7fa; overflow: hidden; display: flex; flex-direction: column; color: #172033; box-shadow: 0 8px 26px rgba(0,0,0,.16) }
+.barra { background: #1a365d; color: #fff; padding: 9px 12px; font: 700 13px var(--f-display); display: flex; justify-content: space-between; align-items: center; gap: 6px }
+.barra small { font: 500 10.5px var(--f-body); color: #c9d5ea }
+.cuerpo { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 9px; overflow: hidden }
+.toque { font: 700 11px var(--f-body); color: #5b667a; letter-spacing: .08em; text-transform: uppercase }
+.preg { font: 700 21px/1.2 var(--f-display); color: #1a365d }
+.estacion { border: 2px solid #1a365d; border-radius: 12px; background: #fff; padding: 10px 12px; display: grid; gap: 2px }
+.estacion .num { font: 700 12px var(--f-mono); color: #1a365d }
+.estacion b { font-size: 16px }
+.estacion .rev { font: 600 11.5px var(--f-body); color: #15803d }
+.dos { display: grid; gap: 10px }
+.op { border-radius: 16px; padding: 16px 14px; font: 800 20px/1.15 var(--f-body); display: flex; align-items: center; gap: 12px; min-height: 92px }
+.op small { display: block; font: 500 12.5px/1.3 var(--f-body); margin-top: 3px; opacity: .9 }
+.op.prob { background: #b91c1c; color: #fff } .op.mej { background: #fff; color: #1a365d; border: 3px solid #1a365d }
+.op svg { flex: none }
+.iconos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.iconos div { border: 2px solid #94a3b8; border-radius: 14px; padding: 10px 6px; text-align: center; font: 700 13.5px/1.2 var(--f-body); background: #fff; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px }
+.iconos div.sel { border-color: #1a365d; background: #1a365d; color: #fff }
+.grande { border: 2px solid #1a365d; border-radius: 14px; padding: 12px 13px; font: 700 16px/1.2 var(--f-body); background: #fff; color: #172033; min-height: 56px }
+.grande small { display: block; font: 500 12px var(--f-body); color: #5b667a; margin-top: 2px }
+.foto { flex: 1; min-height: 150px; border-radius: 14px; background: repeating-linear-gradient(135deg, #cbd5e1 0 10px, #e2e8f0 10px 20px); display: grid; place-items: center; color: #334155; font: 700 14px var(--f-body) }
+.fila3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
+.fila3 div { border: 2px solid #94a3b8; border-radius: 12px; background: #fff; text-align: center; font: 700 13px var(--f-body); padding: 13px 4px }
+.sev { border-radius: 14px; padding: 13px 14px; font: 800 16px var(--f-body); color: #fff; display: grid; gap: 2px; min-height: 64px; align-content: center }
+.sev small { font: 600 12px var(--f-body); opacity: .92 }
+.s3 { background: #b91c1c } .s2 { background: #c2410c } .s1 { background: #475569 }
+.ok { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; flex: 1 }
+.ok .circ { width: 70px; height: 70px; border-radius: 50%; background: #15803d; display: grid; place-items: center }
+.folio { font: 700 15px var(--f-mono); color: #1a365d; border: 2px solid #1a365d; border-radius: 8px; padding: 5px 10px }
+.prim { background: #1a365d; color: #fff; border-radius: 14px; padding: 15px; text-align: center; font: 700 17px var(--f-body) }
+.sec { background: #fff; color: #1a365d; border: 2px solid #1a365d; border-radius: 14px; padding: 12px; text-align: center; font: 700 15px var(--f-body) }
+.chico { margin: 0; font-size: 12px; color: #5b667a }
+
+/* Marcos de tableta y computadora */
+.marco { background: #1b2333; border-radius: 18px; padding: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.16); overflow-x: auto }
+.marco.pc { border-radius: 10px; padding: 22px 8px 8px; position: relative }
+.marco.pc::before { content: ""; position: absolute; top: 8px; left: 12px; width: 42px; height: 7px; background: radial-gradient(circle, #f87171 3px, transparent 3.5px) 0 0/14px 7px repeat-x }
+.pantallota { background: #f5f7fa; color: #172033; border-radius: 10px; overflow: hidden }
+.desliza { display: none; font-size: 12.5px; color: var(--muted); margin: 6px 0 0 }
+@media (max-width: 900px) { .desliza { display: block } }
+
+/* Tableta en kiosco */
+.kiosco { min-width: 640px; display: grid; grid-template-columns: 1.15fr 1fr }
+.kiosco .izq { padding: 18px; border-right: 1px solid #cfd6e0; display: grid; gap: 12px; align-content: start }
+.kiosco .der { padding: 18px; display: grid; gap: 12px; align-content: start }
+.kband { grid-column: 1 / -1; background: #1a365d; color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; font: 700 15px var(--f-display) }
+.kband small { font: 500 12px var(--f-body); color: #c9d5ea }
+.pasoN { font: 700 13px var(--f-mono); color: #1a365d }
+.instr { font: 500 20px/1.4 var(--f-body) }
+.vbadge { display: inline-flex; align-items: center; gap: 6px; border: 2px solid #15803d; color: #15803d; font: 800 13px var(--f-body); padding: 3px 9px; border-radius: 6px; background: #fff }
+.kbtn { border-radius: 18px; min-height: 110px; display: flex; align-items: center; justify-content: center; gap: 12px; font: 800 24px var(--f-body) }
+.kbtn.p { background: #b91c1c; color: #fff } .kbtn.m { background: #fff; color: #1a365d; border: 3px solid #1a365d }
+.kpie { display: flex; justify-content: space-between; gap: 8px; font: 600 12.5px var(--f-body); color: #5b667a }
+
+/* Vista de calidad sobre el flujo */
+.vista { min-width: 900px; position: relative }
+.vbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #cfd6e0; background: #fff; align-items: center }
+.vbar .t { font: 700 15px var(--f-display); color: #1a365d; margin-right: 8px }
+.fil { border: 1.5px solid #94a3b8; border-radius: 999px; padding: 4px 10px; font: 600 12.5px var(--f-body); background: #fff; color: #334155 }
+.fil.on { background: #1a365d; color: #fff; border-color: #1a365d }
+.carriles { display: grid; grid-template-columns: 104px 1fr }
+.carril { display: contents }
+.carril .nom { background: #e8edf4; border-bottom: 1px solid #cfd6e0; border-right: 1px solid #cfd6e0; font: 700 12.5px var(--f-body); padding: 10px; display: flex; align-items: center }
+.carril .pasos { border-bottom: 1px solid #cfd6e0; padding: 20px 14px 14px; display: flex; gap: 22px; align-items: center; min-height: 110px }
+.caja { position: relative; flex: none; width: 140px; height: 62px; background: #1a365d; color: #fff; border: 2px solid #1a365d; font: 600 12px/1.25 var(--f-body); padding: 8px 8px 8px 30px; display: flex; align-items: center }
+.caja .n { position: absolute; left: 5px; top: 5px; font: 700 10.5px var(--f-mono); color: #c9d5ea }
+.caja.vacio { visibility: hidden }
+.calor { position: absolute; inset: -7px; border-radius: 4px; pointer-events: none }
+.c3 { box-shadow: 0 0 0 4px #b91c1c, 0 0 0 9px rgba(185,28,28,.22) } .c2 { box-shadow: 0 0 0 4px #ea580c } .c1 { box-shadow: 0 0 0 3px #f59e0b }
+.cuenta { position: absolute; top: -15px; right: -10px; display: flex; gap: 3px }
+.cuenta span { font: 800 11px var(--f-body); border-radius: 6px; padding: 1px 6px; border: 1.5px solid; background: #fff }
+.cuenta .cp { color: #b91c1c; border-color: #b91c1c } .cuenta .cm { color: #1a365d; border-color: #1a365d }
+.panelito { position: absolute; right: 10px; top: 54px; width: 250px; background: #fff; border: 1px solid #cfd6e0; border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,.18); padding: 10px; display: grid; gap: 6px; font-size: 12.5px }
+.panelito b { font: 700 13px var(--f-body) }
+.mini { border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 8px; display: grid; gap: 2px }
+.mini .f { font: 600 10.5px var(--f-mono); color: #5b667a }
+.leyenda { display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 12px; font: 500 12px var(--f-body); color: #475569; background: #fff; border-top: 1px solid #cfd6e0 }
+.leyenda i { display: inline-block; width: 14px; height: 10px; margin-right: 5px; vertical-align: -1px; border-radius: 2px }
+
+/* Bandeja */
+.bandeja { min-width: 920px; background: #fff }
+.btabs { display: flex; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid #cfd6e0 }
+.btabs span { padding: 7px 12px; font: 600 13px var(--f-body); color: #475569; border-bottom: 3px solid transparent }
+.btabs span.on { color: #1a365d; border-color: #1a365d }
+.btabs em { font-style: normal; background: #e2e8f0; border-radius: 999px; padding: 0 7px; margin-left: 4px; font-size: 11.5px }
+table.b { width: 100%; border-collapse: collapse; font-size: 12.5px }
+table.b th { text-align: left; font: 600 11px var(--f-body); text-transform: uppercase; letter-spacing: .05em; color: #5b667a; padding: 8px 10px; border-bottom: 1px solid #cfd6e0; background: #f8fafc }
+table.b td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top }
+.mono { font-family: var(--f-mono); font-size: 11.5px }
+.gris { color: #64748b }
+.tag { display: inline-block; border: 1.5px solid; border-radius: 5px; padding: 0 6px; font: 700 11px var(--f-body); white-space: nowrap }
+.t-p { color: #b91c1c; border-color: #b91c1c } .t-m { color: #1a365d; border-color: #1a365d }
+.g3 { color: #fff; background: #b91c1c; border-color: #b91c1c } .g2 { color: #fff; background: #c2410c; border-color: #c2410c } .g1 { color: #334155; border-color: #64748b }
+.esc { color: #b91c1c; font: 700 11px var(--f-body) }
+.flujoEst { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font: 600 12px var(--f-body); color: #475569; padding: 10px 12px; border-top: 1px solid #cfd6e0 }
+.flujoEst span { background: #eef2f7; border-radius: 6px; padding: 3px 8px }
+
+/* Escalamiento */
+.linea { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+.linea > div { padding: 12px 14px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; margin: 0 -1px -1px 0 }
+.linea .min { font: 700 22px var(--f-display); color: var(--navy-txt) }
+.linea b { display: block }
+.linea span { color: var(--muted); font-size: 13.5px }
+
+/* Lista de funciones */
+.grupos { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)) }
+.grupo { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0 }
+.grupo h3 { margin: 0; padding: 10px 14px; font: 700 15px var(--f-display); color: #fff }
+.g-q h3 { background: #15803d } .g-o h3 { background: #475569 } .g-x h3 { background: #b91c1c }
+.grupo ul { margin: 0; padding: 4px 14px 10px; list-style: none }
+.grupo li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px }
+.grupo li:last-child { border-bottom: 0 }
+.grupo li b { display: block; font-size: 14.5px }
+.grupo li span { color: var(--muted); font-size: 13.5px }
+.decidir { display: grid; gap: 10px; padding: 0; margin: 0 }
+.decidir li { list-style: none; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 6px; padding: 10px 14px }
+.decidir li b { display: block }
+.decidir li span { color: var(--muted); font-size: 14px }
+</style>
+
+<header class="top"><div class="wrap">
+  <span class="eyebrow">Maqueta para aprobación · antes de construir</span>
+  <h1>Plexo Flow como herramienta de calidad</h1>
+  <p>Cualquiera en el piso reporta un problema o propone una mejora en 3 toques desde el QR de su estación. Calidad lo ve en el paso exacto del flujo donde nace, lo clasifica, lo asigna y lo cierra. Al final va la lista de funciones que se quedan, se ocultan o se quitan.</p>
+</div></header>
+
+<main class="wrap">
+<nav class="indice" aria-label="Secciones">
+  <a href="#piso">1 · Reporte en celular</a><a href="#kiosco">2 · Tableta en kiosco</a><a href="#vista">3 · Vista de calidad</a><a href="#bandeja">4 · Bandeja</a><a href="#seguimiento">5 · Seguimiento</a><a href="#funciones">6 · Funciones</a><a href="#decidir">7 · Lo que decides</a><a href="#slides">8 · Slides y A3</a><a href="#gemba">9 · Mapear en piso</a><a href="#niveles">10 · Subprocesos</a><a href="#pluma">11 · Pluma</a>
+</nav>
+
+<h2 id="piso"><span class="n">1</span>Reporte desde el piso, en el celular</h2>
+<p class="lead">El QR pegado en la estación ya sabe el proceso, el paso y la revisión vigente. El operador no busca nada: escanea, elige <b>Problema</b> o <b>Mejora</b> y contesta con botones grandes.</p>
+<div class="tira">
+  <div class="pantalla"><h3>Al escanear el QR</h3>
+    <div class="tel"><div class="barra">Plexo Flow <small>Planta textil</small></div><div class="cuerpo">
+      <div class="estacion"><span class="num">PASO 04 · PRO-PRD-001</span><b>Corte de tela</b><span class="rev">● Rev. 02 vigente</span></div>
+      <div class="preg">¿Qué quieres reportar?</div>
+      <div class="dos">
+        <div class="op prob"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg><div>Problema<small>Algo falla, se paró o está mal</small></div></div>
+        <div class="op mej"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1a365d" stroke-width="2.4"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><div>Mejora<small>Tengo una idea para hacerlo mejor</small></div></div>
+      </div>
+      <div class="sec" style="margin-top:auto">Ver la instrucción de este paso</div>
+    </div></div></div>
+  <div class="pantalla"><h3>Toque 1 · Qué pasó</h3>
+    <div class="tel"><div class="barra">Problema <small>Paso 04 · Corte</small></div><div class="cuerpo">
+      <div class="toque">1 de 3</div><div class="preg">¿Qué pasó?</div>
+      <div class="iconos">
+        <div class="sel"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>Paro</div>
+        <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M8 8l8 8"/></svg>Defecto</div>
+        <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>Seguridad</div>
+        <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>Material</div>
+        <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13l6 6M15 13l-6 6"/></svg>La instrucción está mal</div>
+        <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Otro</div>
+      </div>
+    </div></div></div>
+  <div class="pantalla"><h3>Toque 2 · Muéstranos</h3>
+    <div class="tel"><div class="barra">Problema <small>Paro · Paso 04</small></div><div class="cuerpo">
+      <div class="toque">2 de 3</div><div class="preg">Muéstranos</div>
+      <div class="foto">Cámara abierta · toca para foto</div>
+      <div class="fila3"><div>🎙 Hablar</div><div>✎ Escribir</div><div>Saltar ›</div></div>
+      <p class="chico">La voz se convierte en texto. Todo es opcional.</p>
+    </div></div></div>
+  <div class="pantalla"><h3>Toque 3 · Qué tan grave (envía)</h3>
+    <div class="tel"><div class="barra">Problema <small>Paro · Paso 04</small></div><div class="cuerpo">
+      <div class="toque">3 de 3</div><div class="preg">¿Qué tan grave?</div>
+      <div class="sev s3">▲▲▲ Línea parada<small>Avisa ya al líder de turno</small></div>
+      <div class="sev s2">▲▲ Sigue, pero necesito ayuda<small>Avisa al dueño del proceso</small></div>
+      <div class="sev s1">▲ Puede esperar<small>Se revisa en la junta diaria</small></div>
+      <p class="chico" style="margin-top:auto">Tocar uno envía el reporte. La gravedad va con texto y triángulos, no solo con color.</p>
+    </div></div></div>
+  <div class="pantalla"><h3>Confirmación</h3>
+    <div class="tel"><div class="barra">Plexo Flow <small>Enviado</small></div><div class="cuerpo">
+      <div class="ok"><div class="circ"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></div>
+        <div class="preg">Gracias</div><div class="folio">REG-PA-2026-0031</div>
+        <p style="margin:0;font-size:13.5px;color:#334155">Lo recibió <b>Laura M.</b>, líder de turno. Te avisamos cuando se cierre.</p>
+      </div>
+      <div class="sec">Número de empleado (opcional)</div>
+      <div class="prim">Listo</div>
+    </div></div></div>
+  <div class="pantalla"><h3>Si eliges Mejora</h3>
+    <div class="tel"><div class="barra">Mejora <small>Paso 04 · Corte</small></div><div class="cuerpo">
+      <div class="toque">1 de 2</div><div class="preg">¿Qué mejorarías?</div>
+      <div class="grande">🎙 Dímelo en voz<small>Lo escribimos por ti</small></div>
+      <div class="grande">✎ Escribirlo</div>
+      <div class="grande">📷 Agregar foto<small>Opcional</small></div>
+      <div class="toque" style="margin-top:6px">2 de 2 · ¿Qué ganamos? (envía)</div>
+      <div class="fila3"><div>Tiempo</div><div>Calidad</div><div>Seguridad</div></div>
+      <p class="chico" style="margin-top:auto">Al enviar: folio <b>KZ-2026-0012</b> y respuesta en 72 h.</p>
+    </div></div></div>
+</div>
+
+<h2 id="kiosco"><span class="n">2</span>Tableta compartida en modo kiosco</h2>
+<p class="lead">Una tableta fija en la línea, sin iniciar sesión. Muestra la instrucción vigente de su estación y dos botones gigantes. No puede editar ni ver nada más.</p>
+<div class="marco"><div class="pantallota kiosco">
+  <div class="kband"><span>Estación 04 · Corte de tela</span><small>🔒 Modo kiosco · Planta textil</small></div>
+  <div class="izq">
+    <span class="pasoN">PASO 04 · REV. 02 VIGENTE</span>
+    <div class="instr">Tender la tela en 8 capas, alinear con la marca y cortar con la sierra de banda según el marcador.</div>
+    <div><span class="vbadge">VA · agrega valor</span> <span style="font:600 13px var(--f-body);color:#475569;margin-left:6px">12 min · manual</span></div>
+    <div class="kpie"><span>Dueño: Producción</span><span>▣ QR del documento</span></div>
+  </div>
+  <div class="der">
+    <div class="kbtn p"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18h.01"/></svg>Problema</div>
+    <div class="kbtn m"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1a365d" stroke-width="2.4"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Mejora</div>
+    <div class="kpie"><span>🧤 Modo guantes activo</span><span>Supervisor: PIN</span></div>
+  </div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa.</p>
+<div class="tarjetas" style="margin-top:12px">
+  <div><b>Cómo se activa</b><span>Un administrador abre la estación en la tableta y la "ata" con un código de un solo uso. Queda un permiso que solo sirve para esa estación.</span></div>
+  <div><b>Qué puede hacer</b><span>Leer la revisión vigente de su paso y enviar reportes. No edita, no ve otros flujos, no ve la bandeja ni datos de personas.</span></div>
+  <div><b>Cómo se protege</b><span>Se revoca desde Equipo en un toque. Tiene un límite de reportes por minuto. Salir del kiosco pide el PIN del supervisor.</span></div>
+  <div><b>Quién reportó</b><span>Por defecto queda como "Estación 04". El número de empleado es opcional, para quien quiera recibir el aviso de cierre.</span></div>
+</div>
+
+<h2 id="vista"><span class="n">3</span>Vista de calidad sobre el flujo</h2>
+<p class="lead">El mismo mapa del proceso, con un botón "Calidad". Cada paso muestra cuántos problemas abiertos y mejoras tiene, y su borde se marca según la gravedad. Tocar un paso abre su lista.</p>
+<div class="marco pc"><div class="pantallota vista">
+  <div class="vbar"><span class="t">Confección de playera · Calidad</span>
+    <span class="fil on">Abiertos</span><span class="fil">Todos</span><span class="fil on">Gravedad: todas</span><span class="fil">Solo problemas</span><span class="fil">Solo mejoras</span><span class="fil">Últimos 30 días ▾</span></div>
+  <div class="carriles">
+    <div class="carril"><div class="nom">Almacén</div><div class="pasos">
+      <div class="caja"><span class="n">01</span>Recibir tela</div>
+      <div class="caja"><span class="n">02</span>Inspeccionar rollo<span class="calor c1"></span><span class="cuenta"><span class="cp">⚠ 1</span></span></div>
+    </div></div>
+    <div class="carril"><div class="nom">Producción</div><div class="pasos">
+      <div class="caja vacio"></div><div class="caja vacio"></div>
+      <div class="caja"><span class="n">03</span>Tender capas<span class="cuenta"><span class="cm">✷ 1</span></span></div>
+      <div class="caja"><span class="n">04</span>Corte de tela<span class="calor c3"></span><span class="cuenta"><span class="cp">⚠ 4</span><span class="cm">✷ 2</span></span></div>
+    </div></div>
+    <div class="carril"><div class="nom">Costura</div><div class="pasos">
+      <div class="caja vacio"></div><div class="caja vacio"></div><div class="caja vacio"></div><div class="caja vacio"></div>
+      <div class="caja"><span class="n">05</span>Unir piezas<span class="calor c2"></span><span class="cuenta"><span class="cp">⚠ 2</span></span></div>
+    </div></div>
+  </div>
+  <div class="panelito"><b>Paso 04 · Corte de tela</b>
+    <div class="mini"><span class="f">REG-PA-2026-0031 · hace 6 min</span><span><span class="tag g3">▲▲▲</span> Paro: sierra sin filo</span></div>
+    <div class="mini"><span class="f">REG-PA-2026-0028 · hace 2 días</span><span><span class="tag g2">▲▲</span> Defecto: corte desviado</span></div>
+    <div class="mini"><span class="f">KZ-2026-0012 · hace 1 día</span><span><span class="tag t-m">Mejora</span> Plantilla de acrílico</span></div>
+    <span style="color:#1a365d;font-weight:700">Ver los 6 en la bandeja ›</span>
+  </div>
+  <div class="leyenda"><span><i style="box-shadow:inset 0 0 0 3px #b91c1c"></i>▲▲▲ línea parada</span><span><i style="box-shadow:inset 0 0 0 3px #ea580c"></i>▲▲ necesita ayuda</span><span><i style="box-shadow:inset 0 0 0 3px #f59e0b"></i>▲ puede esperar</span><span>⚠ problemas abiertos · ✷ mejoras abiertas</span></div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa.</p>
+<p class="nota">En celular la misma información sale en la hoja de proceso: cada renglón lleva su contador ⚠ / ✷ y se puede ordenar con "Más reportes primero". Impreso en blanco y negro se leen los números, no el color.</p>
+
+<h2 id="bandeja"><span class="n">4</span>Bandeja de calidad</h2>
+<p class="lead">Donde trabaja el departamento de calidad: clasificar, asignar, dar seguimiento y cerrar. Los problemas llevan folio <b>REG-PA</b> y las mejoras folio <b>KZ</b>. Cada renglón lleva al paso del flujo donde nació.</p>
+<div class="marco pc"><div class="pantallota bandeja">
+  <div class="btabs"><span class="on">Nuevos<em>3</em></span><span>Atendidos<em>2</em></span><span>En acción<em>4</em></span><span>Por verificar<em>1</em></span><span>Cerrados</span><span style="margin-left:auto">Vista de junta de turno ›</span></div>
+  <table class="b">
+    <thead><tr><th>Folio</th><th>Tipo</th><th>Qué pasó</th><th>Dónde nace</th><th>Gravedad</th><th>Responsable</th><th>Edad</th><th>Siguiente paso</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">REG-PA-2026-0031</td><td><span class="tag t-p">Problema</span></td><td>Paro · sierra sin filo<br><span class="gris">foto · voz transcrita</span></td><td>PRO-PRD-001 · <b>04 Corte</b><br><span class="gris">Rev. 02</span></td><td><span class="tag g3">▲▲▲ Parada</span></td><td>Laura M.<br><span class="esc">Sube al supervisor en 3 min</span></td><td>6 min</td><td>"Ya voy"</td></tr>
+      <tr><td class="mono">KZ-2026-0012</td><td><span class="tag t-m">Mejora</span></td><td>Plantilla de acrílico para alinear capas</td><td>PRO-PRD-001 · <b>03 Tender</b></td><td>—</td><td>Sin asignar</td><td>1 d</td><td>Asignar · responder en 72 h</td></tr>
+      <tr><td class="mono">REG-PA-2026-0029</td><td><span class="tag t-p">Problema</span></td><td>La instrucción está mal: marca 6 capas, son 8</td><td>PRO-PRD-001 · <b>04 Corte</b></td><td><span class="tag g1">▲ Espera</span></td><td>Dueño del documento</td><td>2 d</td><td>Abrir cambio de documento</td></tr>
+    </tbody>
+  </table>
+  <div class="flujoEst">Estados: <span>Nuevo</span>›<span>Atendido ("Ya voy")</span>›<span>En acción (contención y causa)</span>›<span>Por verificar</span>›<span>Cerrado (qué se hizo + foto del después)</span></div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa. En celular la bandeja sale como tarjetas.</p>
+
+<h2 id="seguimiento"><span class="n">5</span>Seguimiento y escalamiento</h2>
+<p class="lead">Nadie se queda sin respuesta. Los avisos llegan a una persona con nombre, no a "calidad" en general.</p>
+<div class="linea">
+  <div><span class="min">0 min</span><b>Línea parada o seguridad</b><span>Aviso al líder de turno de esa estación.</span></div>
+  <div><span class="min">5 min</span><b>Sin "Ya voy"</b><span>Sube solo al supervisor del área.</span></div>
+  <div><span class="min">15 min</span><b>Sigue sin atención</b><span>Sube al gerente de planta.</span></div>
+  <div><span class="min">72 h</span><b>Mejoras y "puede esperar"</b><span>Van a la junta diaria y deben tener respuesta en 72 h.</span></div>
+</div>
+<div class="tarjetas" style="margin-top:12px">
+  <div><b>Aviso de cierre</b><span>Al que reportó le llega "Tu reporte se cerró: se afiló la sierra. ¿Quedó resuelto?". Un "No" lo reabre.</span></div>
+  <div><b>Problemas que se repiten</b><span>3 reportes iguales en el mismo paso en 30 días proponen abrir una acción correctiva completa.</span></div>
+  <div><b>"La instrucción está mal"</b><span>Entra como solicitud de cambio al dueño del documento y termina en una revisión nueva.</span></div>
+  <div><b>Tablero</b><span>Abiertos por paso, tiempo a "Ya voy", tiempo a cierre, vencidos y los 5 pasos con más reportes.</span></div>
+</div>
+<p class="nota">Los avisos salen en la app y por correo. WhatsApp se puede agregar después; tiene costo por mensaje.</p>
+
+<h2 id="funciones"><span class="n">6</span>Funciones: se queda, se oculta, se quita</h2>
+<p class="lead">El criterio es el del video: estructurar un negocio (mapa por departamento, VA/NNVA/NVA, cuello de botella, documento) y llevar la calidad (problemas y mejoras). <b>Nada borra datos:</b> lo oculto sigue guardado y se puede volver a mostrar; lo que se quita es pantalla y código, no información.</p>
+<div class="grupos">
+  <div class="grupo g-q"><h3>Se queda</h3><ul>
+    <li><b>Flujos (lienzo por departamentos)</b><span>Es el corazón: mapear, clasificar valor y ver el cuello de botella.</span></li>
+    <li><b>Figuras: inicio, trabajo, decisión, transporte, espera, almacén y fin</b><span>Son las que pide un mapa de proceso con símbolos ASME.</span></li>
+    <li><b>Problema y Kaizen sobre el paso</b><span>Se vuelven los reportes de problema y mejora de esta maqueta.</span></li>
+    <li><b>Hoja de proceso (HP) y procedimiento (PRO)</b><span>El documento de planta y el controlado, con revisiones y firmas.</span></li>
+    <li><b>Problemas</b><span>Crece y se convierte en la bandeja de calidad.</span></li>
+    <li><b>Equipo (personas, roles, logo)</b><span>Hace falta para asignar, escalar y firmar.</span></li>
+    <li><b>Bitácora</b><span>Se vuelve el historial de cambios para auditoría (mejora 4).</span></li>
+  </ul></div>
+  <div class="grupo g-o"><h3>Se oculta</h3><ul>
+    <li><b>Procesos (ISO)</b><span>Módulo viejo que repite lo que ya hace Flujos.</span></li>
+    <li><b>Mejoras (kaizen), Por revisar y Acciones</b><span>El circuito viejo de mejora; lo reemplaza la bandeja.</span></li>
+    <li><b>Documentos (SOP)</b><span>Lo reemplazan el procedimiento y la hoja que salen del flujo.</span></li>
+    <li><b>Tablero de mejora, Indicadores y Metas</b><span>Son KPIs fuera del alcance del video; el tablero de calidad toma su lugar.</span></li>
+    <li><b>Conectar Claude</b><span>Útil para ti, no para el público; pasa a Mi cuenta.</span></li>
+    <li><b>Figuras Sistema, Documento y Nota</b><span>Bajan a "Más figuras"; las que ya existen se siguen viendo. <b>Subproceso se queda</b> y crece (sección 10).</span></li>
+  </ul></div>
+  <div class="grupo g-x"><h3>Se quita</h3><ul>
+    <li><b>Fuentes de datos externas</b><span>Ya está apagado en producción y no aporta al proceso.</span></li>
+    <li><b>Modo invitado</b><span>Está apagado en producción; el kiosco cubre el uso sin cuenta de forma segura.</span></li>
+    <li><b>Impresión del módulo viejo de procesos</b><span>La reemplazan la hoja HP y el PRO con encabezado controlado.</span></li>
+  </ul></div>
+</div>
+<p class="nota">Antes de quitar cualquier cosa reviso si tiene registros en producción. Si los tiene, se oculta en vez de quitarse.</p>
+
+<h2 id="decidir"><span class="n">7</span>Lo que decides tú</h2>
+<p class="lead">Con tu OK construyo en este orden y te reporto por bloques: reporte y kiosco, bandeja y seguimiento, legibilidad en planta, historial para auditoría y paquete para el auditor. Mi recomendación va primero en cada punto.</p>
+<ol class="decidir">
+  <li><b>¿Quién reporta?</b><span>Recomiendo: cualquiera, sin cuenta, desde el QR o el kiosco, con número de empleado opcional. La alternativa es que solo reporten personas con cuenta.</span></li>
+  <li><b>Gravedad</b><span>Recomiendo 3 niveles (parada, necesito ayuda, puede esperar) en vez de los 5 de hoy. Los reportes viejos se traducen solos: 5 y 4 son parada, 3 es ayuda, 2 y 1 son espera.</span></li>
+  <li><b>Tiempos de escalamiento</b><span>Recomiendo 5 y 15 minutos, editables por empresa.</span></li>
+  <li><b>Fotos</b><span>Recomiendo una foto por reporte, comprimida en el teléfono.</span></li>
+  <li><b>Folio de mejoras</b><span>Recomiendo seguir con KZ-AAAA-NNNN, el que ya usan los Kaizen del lienzo.</span></li>
+  <li><b>La lista de funciones</b><span>¿Apruebas los tres grupos tal como están?</span></li>
+</ol>
+
+<h2 id="slides"><span class="n">8</span>Reporte en slides y formato A3</h2>
+<p class="lead">Desde la bandeja o desde un paso: <b>Descargar</b> genera una presentación que se ve bien en celular, tableta y computadora, y se baja en <b>PDF</b> o <b>PowerPoint</b>. Un problema es una slide de hallazgo; una mejora es una slide más su A3 de una página. También sale un reporte que junta todo lo de un flujo o de un periodo.</p>
+<style>
+.sl { background:#fff; color:#172033; border-radius:8px; overflow:hidden; aspect-ratio:16/9; min-width:600px; display:grid; grid-template-rows:auto 1fr auto; font-size:12px }
+.sl-h { background:#1a365d; color:#fff; padding:8px 14px; display:flex; justify-content:space-between; align-items:center; font:700 13px var(--f-display) }
+.sl-h small { font:500 11px var(--f-body); color:#c9d5ea }
+.sl-b { display:grid; grid-template-columns:1.1fr 1fr; gap:12px; padding:12px 14px; min-height:0 }
+.sl-f { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+.sl-f div { background:repeating-linear-gradient(135deg,#cbd5e1 0 8px,#e2e8f0 8px 16px); border-radius:4px; display:grid; place-items:center; font:600 10.5px var(--f-body); color:#334155; min-height:70px }
+.sl-f div:first-child { grid-column:1/-1; min-height:110px }
+.sl-k { font:600 9.5px var(--f-body); text-transform:uppercase; letter-spacing:.06em; color:#5b667a; margin-top:6px }
+.sl-p { font:700 15px/1.25 var(--f-display); color:#1a365d; margin:2px 0 4px }
+.sl-pie { border-top:1px solid #cfd6e0; padding:5px 14px; display:flex; justify-content:space-between; font:500 10px var(--f-body); color:#5b667a }
+.a3 { background:#fff; color:#172033; border-radius:8px; min-width:760px; font-size:11.5px; overflow:hidden }
+.a3 .grid2 { display:grid; grid-template-columns:1fr 1fr }
+.a3 .cel { border-right:1px solid #cfd6e0; border-bottom:1px solid #cfd6e0; padding:8px 10px; min-height:84px }
+.a3 .cel:nth-child(2n) { border-right:0 }
+.a3 h4 { margin:0 0 4px; font:700 11px var(--f-body); text-transform:uppercase; letter-spacing:.05em; color:#1a365d }
+.a3 h4 span { display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%; background:#1a365d; color:#fff; font-size:10px; margin-right:5px }
+.porq { margin:0; padding-left:16px } .porq li { margin:1px 0 }
+.ab { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px } .ab div { border:1px solid #cfd6e0; border-radius:4px; padding:4px 6px }
+.plan { width:100%; border-collapse:collapse; font-size:11px } .plan td, .plan th { border:1px solid #e2e8f0; padding:3px 5px; text-align:left }
+</style>
+<h3 style="font:700 16px var(--f-display);margin:18px 0 8px">Slide de hallazgo (problema)</h3>
+<div class="marco pc"><div class="sl">
+  <div class="sl-h"><span>Hallazgo · REG-PA-2026-0031</span><small>Planta textil · Confección de playera · Rev. 02</small></div>
+  <div class="sl-b">
+    <div class="sl-f"><div>Foto 1 · la sierra</div><div>Foto 2 · el corte</div><div>Foto 3 · la pieza</div></div>
+    <div>
+      <div class="sl-k">Dónde nace</div><div class="sl-p">Paso 04 · Corte de tela</div><div>Producción · PRO-PRD-001</div>
+      <div class="sl-k">Qué pasó</div><div><b>Paro</b> · La sierra perdió el filo y el corte sale desviado 3 mm en 8 capas.</div>
+      <div class="sl-k">Gravedad y estado</div><div><span class="tag g3">▲▲▲ Crítica</span> &nbsp;<span class="tag t-p">En acción</span></div>
+      <div class="sl-k">Acción</div><div>Afilar y poner revisión de filo cada turno · Laura M. · 20 dic</div>
+    </div>
+  </div>
+  <div class="sl-pie"><span>Reportó: Estación 04 · 13 dic 2026, 9:42</span><span>1 de 6</span></div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa. En celular cada slide se lee de arriba abajo: fotos, luego el texto.</p>
+<h3 style="font:700 16px var(--f-display);margin:18px 0 8px">A3 de mejora (una página)</h3>
+<div class="marco pc"><div class="a3">
+  <div class="sl-h"><span>A3 · KZ-2026-0012 · Plantilla de acrílico para alinear capas</span><small>Dueño: Producción · Paso 03 · Tender capas</small></div>
+  <div class="grid2">
+    <div class="cel"><h4><span>1</span>Antecedentes</h4>Al tender 8 capas a mano, la alineación varía y el corte sale desviado. Lo propuso un operador desde el QR.</div>
+    <div class="cel"><h4><span>5</span>Contramedidas</h4>Plantilla de acrílico con topes; marca visual en la mesa; actualizar la instrucción del paso 03 (nueva revisión).</div>
+    <div class="cel"><h4><span>2</span>Situación actual</h4>Tender: 12 min por orden · 4 piezas desviadas por cada 100. <div class="sl-f" style="margin-top:4px;grid-template-columns:1fr 1fr"><div style="min-height:46px;grid-column:auto">Foto</div><div style="min-height:46px">Video 0:40</div></div></div>
+    <div class="cel"><h4><span>6</span>Plan (quién y cuándo)</h4><table class="plan"><tr><th>Qué</th><th>Quién</th><th>Cuándo</th></tr><tr><td>Hacer plantilla</td><td>Mantenimiento</td><td>18 dic</td></tr><tr><td>Probar 1 semana</td><td>Turno A</td><td>19–26 dic</td></tr><tr><td>Rev. 03 del PRO</td><td>Dueño del proceso</td><td>27 dic</td></tr></table></div>
+    <div class="cel"><h4><span>3</span>Meta</h4>Bajar a 8 min y menos de 1 pieza desviada por cada 100.</div>
+    <div class="cel"><h4><span>7</span>Resultado: antes y después</h4><div class="ab"><div><b>Antes</b><br>12 min · 4/100</div><div><b>Después</b><br>8 min · 0.5/100</div></div></div>
+    <div class="cel"><h4><span>4</span>Causa raíz (5 porqués)</h4><ol class="porq"><li>¿Por qué se desvía? Las capas no quedan alineadas.</li><li>¿Por qué? Se alinean a ojo.</li><li>¿Por qué? No hay referencia física en la mesa.</li></ol><span class="gris">O un Ishikawa de 6M, si se prefiere.</span></div>
+    <div class="cel"><h4><span>8</span>Seguimiento</h4>Revisar a los 30 días · estado: <b>Implementado</b> · verificó: Calidad.</div>
+  </div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa. En celular las 8 casillas van en una columna, en orden.</p>
+<div class="tarjetas" style="margin-top:12px">
+  <div><b>Reporte de un flujo o periodo</b><span>Portada con el mapa y el conteo por paso, luego una slide por hallazgo y el A3 de cada mejora. Filtros: flujo, fechas, estado y gravedad.</span></div>
+  <div><b>Formatos</b><span>Vista en pantalla tipo presentación (se desliza en el teléfono), PDF y PowerPoint (.pptx) editable.</span></div>
+  <div><b>Video en mejoras</b><span>Propuesta: 1 video de hasta 60 segundos y 50 MB por mejora, MP4 o MOV, solo con sesión. En la slide va el primer cuadro con un enlace al video.</span></div>
+  <div><b>Qué falta decidir</b><span>¿Te parece bien el límite de video? ¿El A3 usa 5 porqués por defecto e Ishikawa como opción?</span></div>
+</div>
+
+<style>
+.bc { display:flex; flex-wrap:wrap; gap:4px; align-items:center; font:600 12px var(--f-body); color:#475569; padding:8px 12px; background:#fff; border-bottom:1px solid #cfd6e0 }
+.bc b { color:#1a365d } .bc span.sep { color:#94a3b8 }
+.nivel { display:inline-block; font:700 10.5px var(--f-mono); color:#fff; background:#1a365d; border-radius:4px; padding:1px 6px; margin-left:auto }
+.subcaja { position:relative; width:170px; height:64px; background:#1a365d; color:#fff; border:2px solid #1a365d; font:600 12px/1.25 var(--f-body); display:flex; align-items:center; justify-content:center; text-align:center; padding:0 16px }
+.subcaja::before, .subcaja::after { content:""; position:absolute; top:0; bottom:0; width:1px; background:rgba(255,255,255,.7) } .subcaja::before { left:6px } .subcaja::after { right:6px }
+.entrar { position:absolute; right:-10px; bottom:-12px; background:#c8a84e; color:#172033; font:800 11px var(--f-body); border-radius:999px; padding:3px 9px; border:2px solid #fff }
+.tabla-pluma { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:14px }
+.tabla-pluma th, .tabla-pluma td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top }
+.tabla-pluma th { font:600 12px var(--f-body); text-transform:uppercase; letter-spacing:.05em; color:var(--muted) }
+.tabla-pluma td:first-child { font-weight:700; white-space:nowrap }
+.envuelve { overflow-x:auto }
+</style>
+
+<h2 id="gemba"><span class="n">9</span>Mapear en piso (recorrido gemba)</h2>
+<p class="lead">Caminas la planta con la tableta o el teléfono y el flujo se arma solo, estación por estación: <b>+ Paso</b>, foto o video, cronómetro y quién lo hace. No se arrastra nada en el teléfono; el lienzo se acomoda después.</p>
+<div class="tira">
+  <div class="pantalla"><h3>Empiezas el recorrido</h3>
+    <div class="tel"><div class="barra">Recorrido <small>Del pedido al embarque</small></div><div class="cuerpo">
+      <div class="toque">Estás en</div><div class="estacion"><b>Almacén</b><span style="font-size:12px;color:#5b667a">3 pasos capturados · 12 fotos</span></div>
+      <div class="grande">01 Recibir tela <small>✓ foto · 8 min · VA</small></div>
+      <div class="grande">02 Inspeccionar rollo <small>✓ video 0:35 · 15 min · NNVA</small></div>
+      <div class="grande">03 Surtir hilo <small>✓ 2 fotos · — sin tiempo</small></div>
+      <div class="prim" style="margin-top:auto">+ Paso aquí</div>
+      <div class="sec">Cambiar de área ›</div>
+    </div></div></div>
+  <div class="pantalla"><h3>+ Paso</h3>
+    <div class="tel"><div class="barra">Paso 04 <small>Producción</small></div><div class="cuerpo">
+      <div class="preg">¿Qué se hace aquí?</div>
+      <div class="campo" style="border:2px solid #94a3b8;border-radius:12px;background:#fff;padding:12px;min-height:56px">Tender la tela en 8 capas</div>
+      <div class="toque">Tipo (símbolo ASME)</div>
+      <div class="fila3"><div style="border-color:#1a365d;background:#1a365d;color:#fff">○ Operación</div><div>→ Transporte</div><div>□ Inspección</div></div>
+      <div class="fila3"><div>D Espera</div><div>▽ Almacén</div><div>◇ Decisión</div></div>
+      <div class="fila3"><div>📷 Foto</div><div>🎥 Video</div><div>🎙 Voz</div></div>
+      <div class="prim" style="margin-top:auto">Guardar y cronometrar ›</div>
+    </div></div></div>
+  <div class="pantalla"><h3>Cronómetro con vueltas</h3>
+    <div class="tel"><div class="barra">Paso 04 <small>Tender capas</small></div><div class="cuerpo">
+      <div style="text-align:center;font:700 46px var(--f-mono);color:#1a365d;margin-top:8px">03:42</div>
+      <div class="fila3"><div>Vuelta 1<br><b>3:58</b></div><div>Vuelta 2<br><b>4:10</b></div><div>Vuelta 3<br><b>3:42</b></div></div>
+      <div class="grande" style="text-align:center">Vuelta</div>
+      <div class="toque">¿Agrega valor?</div>
+      <div class="fila3"><div style="border-color:#15803d;color:#15803d">VA</div><div style="border-color:#b45309;color:#b45309">NNVA</div><div style="border-color:#b91c1c;color:#b91c1c">NVA</div></div>
+      <div class="prim" style="margin-top:auto">Listo · promedio 3:57</div>
+    </div></div></div>
+</div>
+<div class="tarjetas">
+  <div><b>Cómo encaja con las 5 mejoras</b><span>Usa la misma cámara y fotos del reporte rápido (bloque 1, ya en producción) y los botones grandes y el modo guantes del bloque 3. Las fotos quedan como evidencia del paso y salen en las slides y en el A3.</span></div>
+  <div><b>Dónde va en el orden</b><span>Propongo construirlo después de la bandeja (bloque 2) y antes de lectura en planta (bloque 3), porque comparten pantallas.</span></div>
+  <div><b>Pantalla encendida</b><span>Mientras corre el cronómetro la pantalla no se apaga y el tiempo sobrevive si recargas.</span></div>
+</div>
+
+<h2 id="niveles"><span class="n">10</span>Procesos macro y subprocesos</h2>
+<p class="lead">Cualquier caja del flujo puede convertirse en subproceso: se crea su propio flujo por dentro y se documenta igual (pasos, tiempos, VA/NNVA/NVA, problemas, mejoras). Arriba siempre ves en qué nivel estás.</p>
+<div class="marco pc"><div class="pantallota" style="min-width:640px">
+  <div class="bc"><span>Mapa de la empresa</span><span class="sep">›</span><span>Del pedido al embarque</span><span class="sep">›</span><b>04 Tejer metros de la orden</b><span class="nivel">NIVEL 3</span></div>
+  <div style="display:flex;gap:40px;align-items:center;padding:26px 24px 30px">
+    <div class="subcaja">Preparar telar<span class="entrar">Entrar ›</span></div>
+    <div class="subcaja" style="background:#fff;color:#172033;border-color:#334155">Ajustar tensión</div>
+    <div class="subcaja" style="background:#fff;color:#172033;border-color:#334155">Tejer y medir</div>
+  </div>
+  <div class="leyenda"><span>← Salir al nivel de arriba</span><span>La caja con doble línea es un subproceso: tiene su flujo por dentro</span></div>
+</div></div>
+<p class="desliza">Desliza la maqueta de lado para verla completa.</p>
+<div class="tarjetas" style="margin-top:12px">
+  <div><b>Crear</b><span>En el panel de cualquier caja: <b>Detallar como subproceso</b>. Crea el flujo de adentro con inicio y fin, y la caja se marca con doble línea.</span></div>
+  <div><b>Navegar</b><span>Tocar dos veces o el botón <b>Entrar</b>. La ruta de arriba (migas) sube a cualquier nivel; el botón Atrás sale uno.</span></div>
+  <div><b>Tiempos</b><span>El tiempo y la clase de valor de la caja se calculan de su subproceso, así el macro siempre cuadra.</span></div>
+  <div><b>Hoja y documento</b><span>En la hoja de proceso el renglón dice "ver HP-PRD-004" con su código. El procedimiento del macro lista sus subprocesos con código y revisión vigente, y cada subproceso tiene su propio documento controlado.</span></div>
+</div>
+
+<h2 id="pluma"><span class="n">11</span>Pluma (Apple Pencil, S Pen)</h2>
+<p class="lead">La pluma dibuja y escribe; el dedo mueve y hace zoom. Así no se confunden y se puede apoyar la mano en la pantalla.</p>
+<div class="envuelve"><table class="tabla-pluma">
+  <tr><th>Con la pluma</th><th>Qué pasa</th></tr>
+  <tr><td>Trazar una caja</td><td>Se vuelve un paso en la celda de la cuadrícula más cercana, en ese departamento.</td></tr>
+  <tr><td>Línea entre cajas</td><td>Las conecta con flecha.</td></tr>
+  <tr><td>Tachar una caja</td><td>Pregunta si la borras (nunca borra sin confirmar).</td></tr>
+  <tr><td>Escribir en un campo</td><td>Escritura a mano a texto (Scribble en iPad, escritura a mano de Samsung).</td></tr>
+  <tr><td>Rayar sobre una foto</td><td>Flechas y círculos rojos sobre la evidencia; se guarda la foto marcada y la original.</td></tr>
+  <tr><td>Nota a mano</td><td>Una nota libre junto al paso, guardada como dibujo.</td></tr>
+</table></div>
+<div class="tarjetas" style="margin-top:12px">
+  <div><b>Con el dedo</b><span>Mover el lienzo, pellizcar para zoom, tocar para abrir un paso. La palma apoyada se ignora mientras usas la pluma.</span></div>
+  <div><b>Sin pluma</b><span>Todo sigue funcionando con el dedo y los botones, como hoy.</span></div>
+</div>
+
+<h2 id="decidir2"><span class="n">12</span>Lo que decides de 9, 10 y 11</h2>
+<ol class="decidir">
+  <li><b>Video</b><span>Recomiendo hasta 60 segundos y 50 MB por video, 3 videos por paso. Más largo llena el servidor rápido.</span></li>
+  <li><b>Sin señal</b><span>Recomiendo que el recorrido guarde en el equipo y suba al recuperar señal, mostrando "3 pendientes de subir". Es el trabajo más grande de los tres; en iPhone solo reintenta al abrir la app. Alternativa: pedir señal para guardar.</span></li>
+  <li><b>Niveles</b><span>Recomiendo hasta 3 niveles (mapa de empresa, proceso, subproceso). Más niveles se pierden.</span></li>
+  <li><b>Pluma</b><span>Recomiendo empezar por escribir a mano en campos y marcar fotos (rápido), y dejar "trazar cajas" para después.</span></li>
+  <li><b>Orden</b><span>Recomiendo: bandeja y seguimiento → mapear en piso → subprocesos → lectura en planta con pluma → historial → paquete del auditor y slides.</span></li>
+</ol>
+</main>

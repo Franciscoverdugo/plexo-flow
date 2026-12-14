@@ -1,0 +1,57 @@
+# Plexo Flow en el VPS. Secretos en deploy/.env (no está en git; lo crea deploy/instalar-vps.sh).
+# Solo escucha en 127.0.0.1:8098; nginx lo publica en https://plexoconsulting.com/flow/
+name: plexo-flow
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: plexoflow
+      POSTGRES_USER: plexoflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plexoflow -d plexoflow"]
+      interval: 10s
+      retries: 6
+    mem_limit: 512m
+  web:
+    image: plexo-flow:${PLEXO_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: plexoflow
+      POSTGRES_USER: plexoflow
+      LEANFLOW_NUM_PROXIES: "1"  # detrás de nginx: la IP real es la que agrega el proxy
+      LEANFLOW_CACHE_DIR: /app/var/cache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8098:8000"
+    volumes:
+      - archivos:/app/var
+    mem_limit: 768m
+  # Bandeja de calidad: escala cada minuto los reportes sin «Ya voy» (supervisor, gerencia, vencidos).
+  # Apagado en la fase 1; se enciende con: docker compose --profile fase2 up -d
+  escalador:
+    profiles: ["fase2"]
+    image: plexo-flow:${PLEXO_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: plexoflow
+      POSTGRES_USER: plexoflow
+    depends_on:
+      web:
+        condition: service_started
+    command: ["python", "manage.py", "escalar", "--cada", "60"]
+    volumes:
+      - archivos:/app/var
+    mem_limit: 192m
+volumes:
+  pgdata:
+  archivos:
