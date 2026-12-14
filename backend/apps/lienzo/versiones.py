@@ -95,7 +95,9 @@ def cambios_borrador(request, fid):
     """Estado oficial del flujo: versión vigente, si hay una en revisión y qué cambió en el borrador desde la vigente."""
     if not has_role(request.user, Role.VIEWER):
         return Response({"detail": "Necesitas acceso de lectura."}, status=403)
-    f = Flujo.objects.filter(pk=fid).prefetch_related("nodos", "conexiones", "carriles", "revisiones").first()
+    from .views import nodos_completos
+
+    f = Flujo.objects.filter(pk=fid).select_related("departamento", "responsable").prefetch_related(nodos_completos(), "conexiones", "carriles", "revisiones").first()
     if not f:
         return Response({"detail": "No existe."}, status=404)
     revs = list(f.revisiones.all())

@@ -13,6 +13,7 @@ const Problemas = lazy(() => import("./pages/Problemas"));
 const ConectarClaude = lazy(() => import("./pages/ConectarClaude"));
 const Unirse = lazy(() => import("./pages/Unirse"));
 const Galeria = lazy(() => import("./pages/Galeria"));
+const TablaFlujo = lazy(() => import("./pages/TablaFlujo"));
 const ImprovementDashboard = lazy(() => import("./pages/ImprovementDashboard"));
 const Processes = lazy(() => import("./pages/Processes"));
 const ProcessPage = lazy(() => import("./pages/ProcessPage"));
@@ -69,6 +70,7 @@ export default function App() {
       <Route path="/reportar/:pid" element={<Suspense fallback={null}><Reportar /></Suspense>} />
       <Route path="/flujo/:id/qr" element={<Suspense fallback={null}><EtiquetasQR /></Suspense>} />
       <Route path="/flujo/:id/recorrido" element={<Suspense fallback={null}><Recorrido /></Suspense>} />
+      <Route path="/flujo/:id/tabla" element={<Suspense fallback={null}><TablaFlujo /></Suspense>} />
       <Route path="/flujo/:id/paso/:pid" element={<Suspense fallback={null}><FichaPaso /></Suspense>} />
       <Route path="/flujo/:id/it" element={<Suspense fallback={null}><InstruccionTrabajo /></Suspense>} />
       <Route path="/flujo/:id/hoja" element={<Suspense fallback={null}><HojaProcesoPage /></Suspense>} />

@@ -8,11 +8,11 @@ import {
 import "@xyflow/react/dist/style.css";
 import {
   AlertTriangle, ArrowLeft, BarChart3, Check, Circle, ShieldAlert, SearchCheck, Footprints, Clock, Diamond, FileText, Flag, HelpCircle, Hourglass, LayoutGrid, Monitor,
-  ListOrdered, MoreHorizontal, Plus, Redo2, Rows3, Sparkles, Spline, Truck, Warehouse, Square, SquareStack, StickyNote, Trash2, Undo2, X,
-} from "lucide-react";
+  ListOrdered, MoreHorizontal, Plus, Redo2, Rows3, Sparkles, Spline, Truck, Warehouse, Square, SquareStack, StickyNote, Trash2, Undo2, X, Table2 } from "lucide-react";
 import { esTactil, useAncho } from "../lib/pantalla";
 import Evidencia from "../components/Evidencia";
 import Exportar from "../components/Exportar";
+import Presencia from "../components/Presencia";
 import { FASE2, KAIZEN } from "../lib/fase";
 import { CELDA, COL, FILA, MARGEN, X0, ajustarACelda, medida, numerar } from "../lib/cuadricula";
 import { Asme, codigoHP, rev2, simbolo } from "../lib/asme";
@@ -414,7 +414,7 @@ function Tablero({ id }: { id: string }) {
   const editable = can("editor") && (q.data as any)?.puede_editar !== false;
   const recorre = editable || (can("calidad") && !can("editor"));  // Calidad documenta en piso en cualquier departamento
   // placeholderData: mientras se recalculan las métricas se queda la versión anterior (si no, el panel derecho parpadea)
-  const met = useQuery({ queryKey: ["metricas", id, q.dataUpdatedAt], queryFn: () => get(`/flujos/${id}/metricas/`), enabled: !!q.data, placeholderData: (x) => x });
+  const met = useQuery({ queryKey: ["metricas", id, (q.data as any)?.updated_at], queryFn: () => get(`/flujos/${id}/metricas/`), enabled: !!q.data, placeholderData: (x) => x });
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<any>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   // Vista inicial: todo el flujo si cabe legible; si no, el arranque (izquierda arriba) a un zoom que se lee.
@@ -459,7 +459,7 @@ function Tablero({ id }: { id: string }) {
   const [verAnalisis, setVerAnalisis] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   const masRef = useRef<(tipo: string) => void>();
   // Flujo oficial: versión vigente, revisión pendiente y cambios del borrador (diagrama) sin publicar
-  const oficial = useQuery({ queryKey: ["cambios", id, q.dataUpdatedAt], queryFn: () => get(`/flujos/${id}/cambios/`), enabled: !!q.data, placeholderData: (x) => x });
+  const oficial = useQuery({ queryKey: ["cambios", id, (q.data as any)?.updated_at], queryFn: () => get(`/flujos/${id}/cambios/`), enabled: !!q.data, placeholderData: (x) => x });
   const [publicar, setPublicar] = useState(false);
   const [flechaSel, setFlechaSel] = useState<string | null>(null);
   const ultimoToque = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
@@ -469,7 +469,7 @@ function Tablero({ id }: { id: string }) {
   const [calidad, setCalidad] = useState(params.get("calidad") === "1");
   const [fCal, setFCal] = useState({ estado: "abiertos", tipo: "", nivel: "", dias: "" });
   const calQ = useQuery({
-    queryKey: ["calidad-flujo", id, fCal, q.dataUpdatedAt], enabled: calidad, placeholderData: (x) => x,
+    queryKey: ["calidad-flujo", id, fCal, (q.data as any)?.updated_at], enabled: calidad, placeholderData: (x) => x,
     queryFn: () => get(`/calidad/flujo/${id}/?${new URLSearchParams(Object.entries(fCal).filter(([, v]) => v))}`),
   });
   const [ayuda, setAyuda] = useState(false);
@@ -528,7 +528,7 @@ function Tablero({ id }: { id: string }) {
     // La IT de cada paso con pasos de trabajo aparece sola como nota de documento (no se guarda; doble clic la abre)
     const notasIT: Pieza[] = piezas.filter((p) => PASOS.has(p.tipo) && (p as any).subflujo).map((p) => ({
       ...p, id: `it-${p.id}`, tipo: "documento", texto: `${String((p as any).subflujo_codigo || "").replace(/^PRO-/, "IT-")} · Instrucción de trabajo`,
-      sobre: p.id, x: p.x + 8, y: p.y + medida(p.tipo).h + 6, fotos: [], subflujo: (p as any).subflujo, created_at: "9999", virtual: true,
+      sobre: p.id, x: p.x + ((p as any).it_dx ?? 8), y: p.y + medida(p.tipo).h + 6 + ((p as any).it_dy ?? 0), fotos: [], subflujo: (p as any).subflujo, created_at: "9999", virtual: true,
     } as any));
     for (const p of notasIT) grupo.set(`${p.sobre}|b`, [p]);
     for (const p of piezas) if (p.sobre && NOTAS.has(p.tipo) && vis(p)) {
@@ -544,7 +544,7 @@ function Tablero({ id }: { id: string }) {
     setNodes((prev) => {
       const selIds = new Set(prev.filter((n) => n.selected).map((n) => n.id));
       return [...bandas, ...[...piezas, ...notasIT].filter((p) => !ocultas.has(p.id) && vis(p)).map((p) => ({
-        id: p.id, type: "pieza", position: { x: p.x, y: p.y }, selected: selIds.has(p.id) || p.id === selId, draggable: !(p as any).virtual,
+        id: p.id, type: "pieza", position: { x: p.x, y: p.y }, selected: selIds.has(p.id) || p.id === selId, draggable: editable,
         data: { p, unidad: flujo.unidad_tiempo, problemas: problemasPor[p.id] || 0, critico: critica.has(p.id), cuello: m?.cuello_botella?.id === p.id, numero: numero.get(p.id), conectando: conectando === p.id,
           cal: calidad && PASOS.has(p.tipo) ? ((calQ.data as any)?.[p.id] || null) : undefined, mas: editable ? masRef : undefined, extra: extra.get(p.id) || 0 },
       }))];
@@ -656,15 +656,39 @@ function Tablero({ id }: { id: string }) {
   const onNodeDragStart = () => { arrastrando.current = true; };
   const onNodeDragStop = (_: any, _n: Node, movidos: Node[]) => {
     arrastrando.current = false;
-    const cambios = movidos.filter((mv) => mv.type === "pieza").map((mv) => {
-      const p = piezasRef.current.find((x) => x.id === mv.id)!;
-      // Los pasos caen en el centro de la celda más cercana (columna y fila de su carril); las notas quedan donde se sueltan.
-      // Un paso con carril no sale de él (se cambia de área desde el panel); uno sin carril toma el carril donde cae.
-      const nuevo: any = PASOS.has(p.tipo) ? ajustarACelda(p.tipo, mv.position.x, mv.position.y, carriles, p.carril)
-        : { x: Math.round(mv.position.x), y: Math.round(mv.position.y) };
-      if (PASOS.has(p.tipo) && p.carril == null) { const c = carrilEn(nuevo.y + 30); if (c) nuevo.carril = c.id; }
-      return { id: p.id, antes: { x: p.x, y: p.y, carril: p.carril }, nuevo };
-    });
+    const todas = piezasRef.current;
+    const carrilDe = (p: Pieza | undefined) => (p ? carriles.find((c) => c.id === p.carril) || carrilEn(p.y + 30) : undefined);
+    // una nota (documento, IT o finding) se queda donde se suelta, pero dentro del carril de su paso
+    const enCarril = (y: number, c?: Carril | null) => (c ? Math.min(Math.max(y, c.y + 4), c.y + c.alto - 60) : y);
+    const cambios: { id: string; antes: any; nuevo: any }[] = [];
+    const movidosIds = new Set(movidos.map((m) => m.id));
+    for (const mv of movidos.filter((m) => m.type === "pieza")) {
+      if (mv.id.startsWith("it-")) {  // nota automática de la IT: se guarda su posición relativa al paso
+        const paso = todas.find((x) => x.id === mv.id.slice(3));
+        if (!paso) continue;
+        const y = enCarril(mv.position.y, carrilDe(paso));
+        cambios.push({ id: paso.id, antes: { it_dx: (paso as any).it_dx ?? null, it_dy: (paso as any).it_dy ?? null },
+          nuevo: { it_dx: Math.round(mv.position.x - paso.x), it_dy: Math.round(y - (paso.y + medida(paso.tipo).h + 6)) } });
+        continue;
+      }
+      const p = todas.find((x) => x.id === mv.id);
+      if (!p) continue;
+      if (PASOS.has(p.tipo)) {
+        // Los pasos caen en el centro de la celda más cercana de su carril; uno sin carril toma el carril donde cae
+        const nuevo: any = ajustarACelda(p.tipo, mv.position.x, mv.position.y, carriles, p.carril);
+        if (p.carril == null) { const c = carrilEn(nuevo.y + 30); if (c) nuevo.carril = c.id; }
+        cambios.push({ id: p.id, antes: { x: p.x, y: p.y, carril: p.carril }, nuevo });
+        // sus notas se mueven con él (las que no se arrastraron a la vez)
+        const dx = nuevo.x - p.x, dy = nuevo.y - p.y;
+        if (dx || dy) for (const n of todas) if (n.sobre === p.id && !PASOS.has(n.tipo) && !movidosIds.has(n.id))
+          cambios.push({ id: n.id, antes: { x: n.x, y: n.y }, nuevo: { x: Math.round(n.x + dx), y: Math.round(n.y + dy) } });
+      } else {
+        const paso = p.sobre ? todas.find((x) => x.id === p.sobre) : undefined;
+        const c = paso ? carrilDe(paso) : carrilEn(mv.position.y + 30);
+        cambios.push({ id: p.id, antes: { x: p.x, y: p.y }, nuevo: { x: Math.round(mv.position.x), y: Math.round(enCarril(mv.position.y, c)) } });
+      }
+    }
+    if (!cambios.length) return;
     accion(() => Promise.all(cambios.map((c) => patch(`/nodos/${c.id}/`, c.nuevo))),
       () => Promise.all(cambios.map((c) => patch(`/nodos/${c.id}/`, c.antes))));
   };
@@ -732,6 +756,9 @@ function Tablero({ id }: { id: string }) {
       if (e.key === "?") { e.preventDefault(); setAyuda((a) => !a); return; }
       if (e.key === "Escape") { setAyuda(false); deseleccionar(); return; }
       if (!editable || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Tab y Enter crean pasos solo con el foco en el lienzo: en un botón o enlace siguen navegando con el teclado
+      if ((e.key === "Tab" || e.key === "Enter") && !(t === document.body || t.closest(".react-flow"))) return;
+      if (t.closest("button, a, [role=button]") && !t.closest(".react-flow__node") && (e.key === "Tab" || e.key === "Enter")) return;
       if (e.key === "Tab") { e.preventDefault(); agregar("paso", "Nuevo paso"); }
       else if (e.key === "Enter" && sel) { e.preventDefault(); agregar("paso", "Nuevo paso", true); }
       else if (k === "f" && !e.shiftKey && sel) { e.preventDefault(); agregar("problema", "¿Qué falla aquí?"); }
@@ -798,8 +825,10 @@ function Tablero({ id }: { id: string }) {
           </>
         )}
         {oficial.data && <EstadoOficial o={oficial.data} editable={editable} onPublicar={() => setPublicar(true)} documento={`/flujo/${id}/documento`} />}
+        <Link className="btn btn-sm" to={`/flujo/${id}/tabla`} title="Vista tabla: escribir y editar el flujo fila por fila, con las salidas de cada decisión" aria-label="Tabla"><Table2 size={14} /><span className="hidden sm:inline"> Tabla</span></Link>
         <Link className="btn btn-sm hidden lg:inline-flex" to={`/flujo/${id}/hoja`} title="Hoja de proceso (símbolos ASME, VA/NNVA/NVA)" aria-label="Hoja de proceso"><ListOrdered size={14} /> Hoja de proceso</Link>
         <Link className="btn btn-sm hidden lg:inline-flex" to={`/flujo/${id}/documento`} title="Procedimiento listo para imprimir o guardar en PDF" aria-label="Documento"><FileText size={14} /> Procedimiento</Link>
+        <Presencia flujoId={id} modo={editable ? "editando" : "viendo"} />
         <Exportar flujoId={id} codigo={flujo.codigo_efectivo} nombre={flujo.nombre} puedePublicar={can("owner") && editable && !(flujo.ruta || []).length} />
         {recorre && <Link className="btn btn-sm btn-primary" to={`/flujo/${id}/recorrido`} title="Armar el flujo recorriendo el piso: paso, símbolo, tiempo, valor y fotos" aria-label="Recorrido"><Footprints size={14} /><span className="hidden sm:inline"> Recorrido</span></Link>}
         {FASE2 && <button className={`btn btn-sm ${calidad ? "border-red-700 bg-red-50 text-red-800" : ""}`} onClick={() => setCalidad((v) => !v)}

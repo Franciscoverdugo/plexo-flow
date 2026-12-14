@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { getNodesBounds, useReactFlow } from "@xyflow/react";
-import { toBlob, toSvg } from "html-to-image";
 import { Download, FileImage, FileText, FileType2, Globe2, Printer } from "lucide-react";
 import PublicarComunidad from "./PublicarComunidad";
 import { descargar, guardarBlob } from "../lib/api";
@@ -52,7 +51,7 @@ export default function Exportar({ flujoId, codigo, nombre, puedePublicar = fals
     await new Promise((r) => setTimeout(r, 350));
     try { return await fn(); } finally { rf.setViewport(antes); }
   };
-  const png = () => conTodo(async () => { const { el, opts } = opciones(); const b = await toBlob(el, opts); if (!b) throw new Error("No se pudo generar la imagen."); return b; });
+  const png = () => conTodo(async () => { const { el, opts } = opciones(); const { toBlob } = await import("html-to-image"); const b = await toBlob(el, opts); if (!b) throw new Error("No se pudo generar la imagen."); return b; });
 
   const hacer = async (que: string, fn: () => Promise<void>) => {
     setOcupado(que); setError("");
@@ -61,7 +60,7 @@ export default function Exportar({ flujoId, codigo, nombre, puedePublicar = fals
   const acciones = [
     { id: "png", t: "Imagen PNG", d: "Para presentaciones y correos", I: FileImage, fn: async () => guardarBlob(await png(), `${archivo}.png`) },
     { id: "svg", t: "Imagen SVG", d: "Vectorial, se agranda sin perder nitidez", I: FileImage, fn: async () => {
-      const u = await conTodo(async () => { const { el, opts } = opciones(); return toSvg(el, { ...opts, pixelRatio: 1 }); });
+      const u = await conTodo(async () => { const { el, opts } = opciones(); const { toSvg } = await import("html-to-image"); return toSvg(el, { ...opts, pixelRatio: 1 }); });
       guardarBlob(await (await fetch(u)).blob(), `${archivo}.svg`);
     } },
     { id: "pdf", t: "PDF del diagrama", d: "Hoja horizontal lista para imprimir", I: Printer, fn: async () => {

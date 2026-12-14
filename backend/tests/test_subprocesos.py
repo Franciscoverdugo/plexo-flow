@@ -92,3 +92,19 @@ def test_pasos_de_trabajo_antes_del_fin(users, client_for):
     flujo = Flujo.objects.get(pk=sid)
     num = analisis.numerar(list(flujo.nodos.all()), list(flujo.conexiones.all()))
     assert [n.texto for n in sorted(Nodo.objects.filter(flujo=flujo), key=lambda n: num[n.id])] == ["Inicio", "Colocar la tela en la mesa", "Ejecutar el corte en la máquina 2", "Fin"]
+
+
+def test_lista_maestra_obsoletos_y_aprobador(users, client_for):
+    from apps.orgs.models import Membership
+    from .conftest import PWD
+    ed, dueno, adm = client_for(users["editor"]), client_for(users["owner"]), client_for(users["admin"])
+    f = ed.post("/api/v1/flujos/plantillas/", {"clave": "compras"}, format="json").data
+    for cambio in ("Emisión", "Segunda"):
+        rid = ed.post(f"/api/v1/flujos/{f['id']}/revisiones/", {"descripcion_cambio": cambio}, format="json").data["id"]
+        dueno.post(f"/api/v1/flujo-revisiones/{rid}/revisar/", {"password": PWD}, format="json")
+        assert adm.post(f"/api/v1/flujo-revisiones/{rid}/aprobar/", {"password": PWD}, format="json").status_code == 200
+    filas = ed.get("/api/v1/lista-maestra/").data
+    pro = next(x for x in filas if x["tipo"] == "Procedimiento" and x["id"] == f["id"])
+    assert pro["revision"] == 2 and pro["aprobado_por"] and pro["ultimo_cambio"] == "Segunda"
+    obs = ed.get("/api/v1/lista-maestra/?obsoletos=1").data
+    assert [(x["revision"], x["estado"]) for x in obs if x["id"] == f["id"]] == [(1, "Obsoleto")]

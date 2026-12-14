@@ -37,6 +37,7 @@ export default function FichaPaso() {
   const { can } = useAuth();
   const editable = can("calidad");  // Calidad registra findings, Kaizen y evidencia
   const qc = useQueryClient();
+  const nav = useNavigate();
   const q = useQuery({ queryKey: ["flujo", id], queryFn: () => get(`/flujos/${id}/`) });
   const [selId, setSelId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"todos" | "problema" | "kaizen">("todos");
@@ -91,7 +92,8 @@ export default function FichaPaso() {
           onListo={(n) => { setNuevoFinding(false); setPestana("findings"); setSelId(n.id); refrescar(); }} />
       )}
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-        <Link to={`/flujo/${id}?vista=lienzo&paso=${pid}`} className="grid h-10 w-10 place-items-center rounded hover:bg-slate-100" aria-label="Volver al flujo"><ChevronLeft size={22} /></Link>
+        <button type="button" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(`/flujo/${id}?vista=lienzo&paso=${pid}`))}
+          className="grid h-10 w-10 place-items-center rounded hover:bg-slate-100" aria-label="Volver"><ChevronLeft size={22} /></button>
         <div className="min-w-0 flex-1"><div className="truncate text-[12px] text-slate-500">{f.nombre}{area ? ` · ${area}` : ""}</div>
           <b className="flex items-center gap-1.5 truncate text-[15px] text-navy"><Asme s={simbolo(paso.tipo)} size={15} color="#111" /> Paso {String(numero).padStart(2, "0")} · {paso.texto}</b></div>
         <span className="hidden text-[12.5px] text-slate-600 sm:block">{paso.tiempo_trabajo != null ? `${num(paso.tiempo_trabajo)} ${f.unidad_tiempo}` : ""}{paso.valor ? ` · ${VALOR[paso.valor]}` : ""}</span>

@@ -11,13 +11,13 @@ pytestmark = pytest.mark.django_db
 
 def _flujo_con_datos(cliente, users):
     f = cliente.post("/api/v1/flujos/plantillas/", {"clave": "compras"}, format="json").data
-    users["admin"].first_name, users["admin"].last_name = "Rigoberta", "Menchaca"
+    users["admin"].first_name, users["admin"].last_name = "Fulana", "Ficticia"
     users["admin"].save()
-    cliente.patch(f"/api/v1/flujos/{f['id']}/", {"descripcion": "Compras de Empresa A. Dudas con Rigoberta Menchaca al 55 1234 5678 o rigo@empresa-a.test",
+    cliente.patch(f"/api/v1/flujos/{f['id']}/", {"descripcion": "Compras de Empresa A. Dudas con Fulana Ficticia al 55 1234 5678 o fulana@empresa-a.test",
                                                   "alcance": "Desde la requisición (lote 2026-12-14) hasta el pago"}, format="json")
     d = cliente.get(f"/api/v1/flujos/{f['id']}/").data
     paso = next(n for n in d["nodos"] if n["tipo"] == "paso")
-    cliente.patch(f"/api/v1/nodos/{paso['id']}/", {"responsable": "Rigoberta", "detalle": "Avisar a rigo@empresa-a.test"}, format="json")
+    cliente.patch(f"/api/v1/nodos/{paso['id']}/", {"responsable": "Fulana", "detalle": "Avisar a fulana@empresa-a.test"}, format="json")
     cliente.post("/api/v1/nodos/", {"flujo": f["id"], "tipo": "problema", "texto": "Proveedor X entrega tarde", "sobre": paso["id"], "x": 0, "y": 0}, format="json")
     return f
 
@@ -28,7 +28,7 @@ def test_publicar_anonimizado_ver_duplicar_y_retirar(users, client_for):
     assert ed.post(f"/api/v1/flujos/{f['id']}/galeria/vista-previa/").status_code == 403  # el editor no publica
     vp = adm.post(f"/api/v1/flujos/{f['id']}/galeria/vista-previa/").data
     texto = str(vp["contenido"])
-    assert "Rigoberta" not in texto and "Menchaca" not in texto and "rigo@" not in texto and "1234 5678" not in texto
+    assert "Fulana" not in texto and "Ficticia" not in texto and "fulana@" not in texto and "1234 5678" not in texto
     assert "Empresa A" not in texto and "2026-12-14" in texto  # una fecha no es teléfono
     assert "Proveedor X" not in texto and vp["quitado"]["findings"] >= 1
     assert {"[PERSONA]", "[CORREO]", "[TELÉFONO]", "[EMPRESA]"} <= set(vp["reemplazos"])

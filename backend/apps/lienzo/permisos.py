@@ -27,7 +27,7 @@ def puede_editar(user, flujo) -> bool:
         return True
     eds = getattr(dep, "_editores_ids", None)
     if eds is None:
-        eds = dep._editores_ids = set(dep.editores.values_list("id", flat=True))
+        eds = dep._editores_ids = {u.pk for u in dep.editores.all()}  # usa el prefetch de la lista
     return not eds or user.pk in eds
 
 

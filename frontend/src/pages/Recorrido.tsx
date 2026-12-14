@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Camera, Check, ChevronLeft, Diamond, GripVertical, Pencil, Play, Plus, Timer, Video, X } from "lucide-react";
 import { api, del, get, patch, post } from "../lib/api";
 import { Asme, simbolo } from "../lib/asme";
+import Presencia from "../components/Presencia";
 import { ordenar } from "../lib/cuadricula";
 import { num } from "../lib/format";
 import { reducir } from "../lib/captura";
@@ -46,11 +47,13 @@ export default function Recorrido() {
   const numero = new Map(pasos.map((n, i) => [n.id, i + 1]));
   const reales = pasos.filter((n) => n.tipo !== "inicio" && n.tipo !== "fin");
   const conPasos = carriles.filter((c) => reales.some((n) => n.carril === c.id));
-  const areasVis = esSub ? [] : conPasos.length ? conPasos : carriles;  // solo las áreas por las que pasa el flujo
+  // solo las áreas por las que pasa el flujo, más la que está elegida (p. ej. un área nueva que todavía no tiene pasos)
+  const areasVis = esSub ? [] : conPasos.length ? carriles.filter((c) => conPasos.includes(c) || c.id === area) : carriles;
   useEffect(() => {
     if (!f) return;
+    if (carriles.some((c) => c.id === area)) return;  // el área elegida sigue existiendo: no se cambia
     const opciones = esSub ? carriles : (conPasos.length ? conPasos : carriles);
-    if (opciones.length && !opciones.some((c) => c.id === area)) setArea(opciones[0].id);
+    if (opciones.length) setArea(opciones[0].id);
   }, [f]);  // eslint-disable-line react-hooks/exhaustive-deps
   const lista = esSub ? reales : reales.filter((n) => n.carril === area);
   const padre = esSub ? (f.ruta || [])[(f.ruta || []).length - 1] : null;
@@ -69,9 +72,11 @@ export default function Recorrido() {
   const nuevaArea = async () => {
     const n = prompt("Nombre del área o puesto (por ejemplo: Almacén, Corte, Calidad):");
     if (!n?.trim()) return;
-    const c = await post("/carriles/", { flujo: Number(id), nombre: n.trim() });
-    await refrescar();
-    setArea(c.id);
+    try {
+      const c = await post("/carriles/", { flujo: Number(id), nombre: n.trim() });
+      setArea(c.id);
+      await refrescar();
+    } catch (e: any) { setError(e?.message || "No se pudo agregar el área."); }
   };
 
   const guardar = async () => {
@@ -161,11 +166,16 @@ export default function Recorrido() {
 
   const terminar = async () => {
     if (esSub && padre) { nav(`/flujo/${padre.id}/recorrido`); return; }
-    if (pasos.length && !pasos.some((n) => n.tipo === "fin")) {
-      await post(`/flujos/${id}/recorrido/`, { carril: area, texto: "Fin", tipo: "fin", anterior: ultimo || undefined });
-      await refrescar();
-    }
-    nav(`/flujo/${id}/hoja`);
+    try {
+      if (pasos.length && !pasos.some((n) => n.tipo === "fin")) {
+        // solo si de verdad terminó: si no, se ve la hoja sin agregar un «Fin» a la mitad del flujo
+        if (confirm("¿Terminaste el recorrido completo? Se agrega el paso «Fin» y se abre la hoja de proceso.\n\nCancelar: solo ver la hoja, sin agregar el Fin.")) {
+          await post(`/flujos/${id}/recorrido/`, { carril: area, texto: "Fin", tipo: "fin", anterior: ultimo || undefined });
+          await refrescar();
+        }
+      }
+      nav(`/flujo/${id}/hoja?rev=borrador`);
+    } catch (e: any) { setError(e?.message || "No se pudo terminar. Revisa tu conexión."); }
   };
 
   if (!f) return <div className="p-6 text-slate-500">Cargando…</div>;
@@ -179,7 +189,8 @@ export default function Recorrido() {
             <div className="text-[11px] uppercase tracking-wider text-navy-100">{esSub ? `Pasos de trabajo · ${padre?.nombre || ""}` : "Recorrido"}</div>
             <b className="block truncate text-[15px]">{esSub ? `${padre?.paso || f.nombre}` : f.nombre}</b>
           </div>
-          {esSub && reales.length > 0 && <Link to={`/flujo/${id}/it`} className="min-h-[40px] rounded-lg border-2 border-white/50 px-3 text-[14px] font-bold leading-[36px] text-white">IT</Link>}
+          {esSub && reales.length > 0 && <Link to={`/flujo/${id}/it?rev=borrador`} className="min-h-[40px] rounded-lg border-2 border-white/50 px-3 text-[14px] font-bold leading-[36px] text-white">IT</Link>}
+          <Presencia flujoId={id!} modo="recorrido" />
           <button type="button" onClick={terminar} className="min-h-[40px] rounded-lg bg-gold px-3 text-[14px] font-bold text-slate-900">{esSub ? "Listo" : "Terminar"}</button>
         </div>
         {!esSub && <div className="flex gap-2 overflow-x-auto px-3 pb-2.5">
@@ -192,6 +203,11 @@ export default function Recorrido() {
       </div>
 
       <div className="mx-auto w-full max-w-[720px] flex-1 space-y-2 p-3 pb-32">
+        {error && !form && (
+          <div role="alert" className="flex items-start justify-between gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-[14px] text-red-800">
+            <span>{error}</span><button type="button" className="font-semibold underline" onClick={() => setError("")}>OK</button>
+          </div>
+        )}
         {lista.length === 0 && (
           <div className="rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 text-[15px] text-slate-600">
             {esSub ? <>Registra lo que se hace en este paso, en orden: por ejemplo <i>«Colocar la tela en la mesa»</i>, <i>«Ejecutar el corte en la máquina 2»</i>. Cada uno con su tiempo, foto o video y si agrega valor. Con esto se redacta la instrucción de trabajo.</>
@@ -241,7 +257,7 @@ export default function Recorrido() {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 backdrop-blur" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
-        <button type="button" disabled={!area} onClick={() => setForm(vacio())}
+        <button type="button" disabled={!area} onClick={() => { setError(""); setForm(vacio()); }}
           className="mx-auto flex min-h-[60px] w-full max-w-[720px] items-center justify-center gap-2 rounded-2xl bg-navy text-[18px] font-bold text-white shadow-lg disabled:opacity-50">
           <Plus size={24} /> {esSub ? "Paso de trabajo" : `Paso${area && nombreArea(area) ? ` en ${nombreArea(area)}` : ""}`}
         </button>

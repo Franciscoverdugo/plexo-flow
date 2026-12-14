@@ -249,6 +249,9 @@ class Nodo(TimeStamped):
     confirmado = models.BooleanField(null=True, blank=True, help_text="Quien reportó confirma si quedó resuelto")
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                    help_text="Quién registró el finding o Kaizen (no cambia al cerrarlo)")
+    # posición de la nota automática de la IT (relativa a este paso), para que se pueda arrastrar y la recuerde
+    it_dx = models.FloatField(null=True, blank=True)
+    it_dy = models.FloatField(null=True, blank=True)
     archivo = models.FileField(upload_to="documentos/%Y/%m/", blank=True, help_text="Nota de documento: PDF adjunto (formato, instructivo externo)")
     resuelto_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
                                      help_text="Quién lo marcó como Resuelto (finding) o Aplicada (Kaizen)")

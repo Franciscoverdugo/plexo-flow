@@ -237,8 +237,7 @@ def numerar(nodos, conexiones):
 
 def encarrilar(flujo):
     """Ninguna figura fuera de su carril: cada paso se centra en la celda más cercana de SU carril (columna y fila);
-    las notas sobre un paso se pegan a él (la primera arriba o abajo, dentro del carril) y las notas sueltas caen dentro
-    del carril más cercano. No reordena el flujo (eso es «Acomodar»). Devuelve cuántas piezas movió."""
+    las notas se quedan donde las dejaron pero dentro del carril de su paso (o del más cercano, si están sueltas). No reordena el flujo (eso es «Acomodar»). Devuelve cuántas piezas movió."""
     nodos, _, carriles = _datos(flujo)
     if not carriles:
         return 0
@@ -265,18 +264,14 @@ def encarrilar(flujo):
         if abs(n.x - x) > 0.5 or abs(n.y - y) > 0.5 or n.carril_id != c.id:
             n.x, n.y, n.carril_id = x, y, c.id
             movidos.append(n)
-    apiladas = defaultdict(int)
     for n in sorted(nodos, key=lambda n: (str(n.created_at), str(n.id))):
         if n.tipo in PASOS:
             continue
         s = por_id.get(n.sobre_id)
         if s is not None:
-            arriba = n.tipo == "problema"
-            k = apiladas[(s.id, arriba)]
-            apiladas[(s.id, arriba)] += 1
-            # todas en el mismo lugar: el lienzo muestra la primera y un «+N»; la ficha del paso las lista todas
-            x, y = s.x + 8, (s.y - 62 if arriba else s.y + medida(s.tipo)[1] + 6)
-            del k
+            # la nota se queda donde la dejaron (se puede arrastrar); solo se mete al carril de su paso si quedó fuera
+            c = car.get(s.carril_id) or carril_de(s)
+            x, y = n.x, min(max(n.y, c.y + 4), c.y + c.alto - 60)
         else:
             c = carril_de(n)
             x, y = n.x, min(max(n.y, c.y + 8), c.y + c.alto - 64)

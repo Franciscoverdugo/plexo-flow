@@ -125,3 +125,24 @@ def test_nota_documento_pdf(users, client_for):
     assert r.status_code == 201 and ed.get(r.data["archivo_url"]).status_code == 200
     assert client_for().get(r.data["archivo_url"]).status_code in (401, 403)
     assert ed.delete(f"/api/v1/nodos/{d['id']}/archivo/").status_code == 204
+
+
+def test_nota_movida_no_regresa_pero_no_sale_del_carril(users, client_for):
+    from apps.lienzo import analisis
+    from apps.lienzo.models import Flujo, Nodo
+    ed = client_for(users["editor"])
+    f = ed.post("/api/v1/flujos/plantillas/", {"clave": "compras"}, format="json").data
+    d = ed.get(f"/api/v1/flujos/{f['id']}/").data
+    paso = next(n for n in d["nodos"] if n["tipo"] == "paso")
+    nota = ed.post("/api/v1/nodos/", {"flujo": f["id"], "tipo": "documento", "texto": "Formato F-01", "sobre": paso["id"],
+                                      "x": paso["x"] + 150, "y": paso["y"] + 20, "carril": paso["carril"]}, format="json").data
+    flujo = Flujo.objects.get(pk=f["id"])
+    analisis.encarrilar(flujo)
+    n = Nodo.objects.get(pk=nota["id"])
+    assert (n.x, n.y) == (paso["x"] + 150, paso["y"] + 20)  # se queda donde la dejaron
+    Nodo.objects.filter(pk=n.pk).update(y=-5000)  # fuera de todo carril
+    analisis.encarrilar(flujo)
+    c = flujo.carriles.get(pk=paso["carril"])
+    assert c.y <= Nodo.objects.get(pk=n.pk).y <= c.y + c.alto  # vuelve dentro del carril de su paso
+    r = ed.patch(f"/api/v1/nodos/{paso['id']}/", {"it_dx": 40, "it_dy": 10}, format="json")
+    assert r.status_code == 200 and r.data["it_dx"] == 40

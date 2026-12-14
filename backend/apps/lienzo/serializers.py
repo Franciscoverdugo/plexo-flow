@@ -11,7 +11,7 @@ class NodoSerializer(serializers.ModelSerializer):
         fields = ["id", "flujo", "tipo", "texto", "detalle", "responsable", "x", "y", "ancho", "alto", "color", "sobre",
                   "carril", "tiempo_trabajo", "tiempo_espera", "valor", "medio", "manual", "folio", "cuello_botella", "resultado", "severidad", "accion", "estado", "fecha_compromiso", "resuelto_en", "subflujo",
                   "categoria", "beneficio", "origen", "reportado_por_nombre", "revision_reportada", "fotos", "subflujo_codigo",
-                  "creado_por_nombre", "resuelto_por_nombre", "archivo_url",
+                  "creado_por_nombre", "resuelto_por_nombre", "archivo_url", "it_dx", "it_dy",
                   "created_at", "updated_at"]
         read_only_fields = ["created_at", "updated_at", "resuelto_en", "folio", "origen", "revision_reportada"]
 

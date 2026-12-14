@@ -43,7 +43,10 @@ def ruta(flujo):
         p = Nodo.all_objects.filter(pk=f.padre_id).select_related("flujo").first()
         if not p:
             break
-        out.insert(0, {"id": p.flujo_id, "nombre": p.flujo.nombre, "codigo": p.flujo.codigo_efectivo, "paso": p.texto, "paso_id": str(p.id)})
+        vig = p.flujo.revisiones.filter(estado=FlujoRevision.Estado.APROBADA).values_list("numero", flat=True).first()
+        num = analisis.numerar(list(p.flujo.nodos.all()), list(p.flujo.conexiones.all())).get(p.id)
+        out.insert(0, {"id": p.flujo_id, "nombre": p.flujo.nombre, "codigo": p.flujo.codigo_efectivo, "paso": p.texto, "paso_id": str(p.id),
+                       "revision": vig, "numero": num})
         f, vueltas = p.flujo, vueltas + 1
     return out
 
@@ -100,7 +103,8 @@ def lista_maestra(request):
     """Registro oficial de documentos (ISO 9001 7.5.3): cada procedimiento y subproceso con código, revisión y estado."""
     if not has_role(request.user, Role.VIEWER):
         return Response({"detail": "Necesitas acceso de lectura."}, status=403)
-    flujos = list(Flujo.objects.all().prefetch_related("revisiones", "nodos")
+    obsoletos = request.query_params.get("obsoletos") == "1"
+    flujos = list(Flujo.objects.all().prefetch_related("revisiones__aprobado_por", "nodos")
                   .select_related("padre", "padre__flujo", "departamento", "responsable"))
     filas = []
     for f in flujos:
@@ -118,7 +122,18 @@ def lista_maestra(request):
             "proxima_revision": vig.proxima_revision if vig else None,
             "estado": "Vigente" if vig else ("En revisión" if pendiente else "Borrador"),
             "en_revision": pendiente.numero if pendiente else None, "actualizado": f.updated_at,
+            "aprobado_por": ((vig.aprobado_por.get_full_name() or vig.aprobado_por.username) if vig and vig.aprobado_por_id else ""),
+            "aprobado_en": vig.aprobado_en if vig else None, "ultimo_cambio": vig.descripcion_cambio if vig else "",
+            "retencion": f.retencion,
         }
+        if obsoletos:  # revisiones reemplazadas: se conservan como obsoletas (ISO 9001 7.5.3.2 d)
+            for r in revs:
+                if r.estado == FlujoRevision.Estado.REEMPLAZADA:
+                    filas.append({**base, "codigo": f.codigo_efectivo, "tipo": "Procedimiento (obsoleto)", "url": f"/flujo/{f.id}/documento?rev={r.numero}",
+                                  "revision": r.numero, "estado": "Obsoleto", "vigente_desde": r.vigente_desde, "reemplazada_en": r.reemplazada_en,
+                                  "aprobado_por": (r.aprobado_por.get_full_name() or r.aprobado_por.username) if r.aprobado_por_id else "",
+                                  "aprobado_en": r.aprobado_en, "ultimo_cambio": r.descripcion_cambio})
+            continue
         cod = f.codigo_efectivo
         # Cada flujo genera sus documentos: procedimiento y hoja de proceso; un subproceso con pasos, también su IT
         filas.append({**base, "codigo": cod, "tipo": "Subproceso" if f.padre_id else "Procedimiento", "url": f"/flujo/{f.id}/documento"})

@@ -40,11 +40,19 @@ export default function InstruccionTrabajo() {
   const marca = !elegida ? "BORRADOR · COPIA NO CONTROLADA" : controlado ? "" : `${ESTADO_REV[elegida.estado].toUpperCase()} · NO VIGENTE`;
   const empresa = { name: me.organization?.name || "", logo: (me.organization as any)?.logo };
   const pasos = ordenar<any>(f.nodos, f.conexiones).filter((n) => n.tipo !== "inicio" && n.tipo !== "fin");
-  const padre = (vivo.data.ruta || [])[(vivo.data.ruta || []).length - 1];
+  // de dónde sale esta IT: en una revisión, tal como quedó congelado al publicarla (no el flujo vivo)
+  const rutaDoc = ((elegida ? f.ruta : null) || vivo.data.ruta || []) as any[];
+  const padre = rutaDoc[rutaDoc.length - 1];
+  const navPadre = (vivo.data.ruta || [])[(vivo.data.ruta || []).length - 1];
+  const refPadre = padre ? `${padre.codigo}${padre.revision ? ` Rev. ${String(padre.revision).padStart(2, "0")}` : ""}${padre.numero ? ` · Paso ${String(padre.numero).padStart(2, "0")}` : ""}` : "";
   const u = f.unidad_tiempo;
   const total = pasos.reduce((a, n) => a + (n.tiempo_trabajo || 0), 0);
   const puestos = [...new Set(pasos.map((n) => n.responsable).filter(Boolean))];
   const foto = (n: any) => (n.fotos || []).find((x: any) => x.tipo !== "video");
+  // a dónde va cada salida de una decisión (el operador lo necesita; el VA/NNVA no, ese es del analista)
+  const pos = new Map(pasos.map((x, k) => [x.id, k + 1]));
+  const salidasDe = (n: any) => n.tipo !== "decision" ? [] : (f.conexiones as any[]).filter((c) => c.origen === n.id)
+    .map((c) => ({ etiqueta: c.etiqueta, paso: pos.get(c.destino) ?? "fin", regreso: (pos.get(c.destino) ?? 999) <= (pos.get(n.id) ?? 0) }));
 
   const revTxt = elegida ? `${rev2(elegida.numero)} · ${ESTADO_REV[elegida.estado]}` : "Borrador";
   if (estacion) return <ModoEstacion pasos={pasos} codigo={codigo} titulo={f.nombre} f={f} u={u} revTxt={revTxt} aviso={marca} onSalir={() => setEstacion(false)} />;
@@ -52,7 +60,7 @@ export default function InstruccionTrabajo() {
   return (
     <div className="min-h-full bg-slate-100 print:bg-white">
       <div className="no-print sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-        <Link to={padre ? `/flujo/${padre.id}/paso/${padre.paso_id}` : `/flujo/${id}`} className="btn btn-sm"><ArrowLeft size={14} /><span className="hidden sm:inline"> Volver</span></Link>
+        <Link to={navPadre ? `/flujo/${navPadre.id}/paso/${navPadre.paso_id}` : `/flujo/${id}`} className="btn btn-sm"><ArrowLeft size={14} /><span className="hidden sm:inline"> Volver</span></Link>
         <Link to={`/flujo/${id}/recorrido`} className="btn btn-sm"><PenLine size={14} /> Pasos de trabajo</Link>
         {can("editor") && <button className="btn btn-sm" onClick={() => setEditar(true)}>Seguridad, calidad y herramientas</button>}
         <select className="input w-auto py-1 text-[13px]" value={elegida ? String(elegida.numero) : "borrador"} onChange={(e) => setSp(e.target.value === "borrador" ? { rev: "borrador" } : { rev: e.target.value })} aria-label="Revisión">
@@ -75,7 +83,7 @@ export default function InstruccionTrabajo() {
         <Firmas rev={elegida} />
 
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <Caja t="Proceso"><b>{padre ? `${padre.codigo} · ${padre.nombre}` : f.nombre}</b>{padre && <div className="text-slate-600">Paso: {padre.paso}</div>}</Caja>
+          <Caja t="Proceso"><b>{padre ? `${padre.codigo} · ${padre.nombre}` : f.nombre}</b>{padre && <div className="text-slate-600">Paso{padre.numero ? ` ${String(padre.numero).padStart(2, "0")}` : ""}: {padre.paso}</div>}</Caja>
           <Caja t="Lo hace">{puestos.length ? puestos.join(", ") : "—"}</Caja>
           <Caja t="Tiempo total">{num(total)} {u} · {pasos.length} pasos</Caja>
         </div>
@@ -101,15 +109,17 @@ export default function InstruccionTrabajo() {
                 </div>
                 {n.detalle && <p className="text-[12px] text-slate-700"><b>Punto clave:</b> {n.detalle}</p>}
                 <div className="flex flex-wrap gap-x-3 text-[11.5px] text-slate-600">
-                  {n.responsable && <span>👤 {n.responsable}</span>}
-                  {n.tiempo_trabajo != null && <span>⏱ {num(n.tiempo_trabajo)} {u}</span>}
-                  {VALOR[n.valor] && <span className="rounded border px-1 font-bold" style={{ color: VALOR[n.valor].c, borderColor: VALOR[n.valor].c }}>{VALOR[n.valor].s}</span>}
+                  {n.responsable && <span><b>Quién:</b> {n.responsable}</span>}
+                  {n.tiempo_trabajo != null && <span><b>Tiempo estándar:</b> {num(n.tiempo_trabajo)} {u}</span>}
+                </div>
+                {salidasDe(n).length > 0 && <div className="text-[12px] text-slate-700">{salidasDe(n).map((s, k) => <div key={k}><b>{s.etiqueta || "→"}</b> → paso {s.paso}{s.regreso ? " (regresa)" : ""}</div>)}</div>}
+                <div className="hidden">
                 </div>
               </div>
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-[10px] text-slate-500">Esta instrucción sale de los pasos de trabajo documentados en Plexo Flow. Referencia: {padre ? padre.codigo : codigo.replace(/^IT-/, "PRO-")} (procedimiento).</p>
+        <p className="mt-3 text-[10px] text-slate-500">Esta instrucción sale de los pasos de trabajo documentados en Plexo Flow. Referencia: {padre ? `${refPadre} «${padre.paso}» (procedimiento) · ${padre.codigo.replace(/^PRO-/, "HP-")} (hoja de proceso)` : `${codigo.replace(/^IT-/, "PRO-")} (procedimiento)`}.</p>
       </article>
       {editar && <EditarIT f={vivo.data} onCerrar={() => setEditar(false)} onListo={() => { setEditar(false); qc.invalidateQueries({ queryKey: ["flujo", id] }); }} />}
     </div>
@@ -194,7 +204,7 @@ function ModoEstacion({ pasos, codigo, titulo, f, u, revTxt, aviso, onSalir }: {
               <div className="flex items-start gap-3"><span className="grid h-14 w-14 flex-none place-items-center rounded-full bg-gold text-[28px] font-bold text-slate-900">{i + 1}</span>
                 <b className="text-[30px] leading-tight">{n.texto}</b></div>
               {n.detalle && <p className="mt-2 text-[22px] text-white/90"><b>Punto clave:</b> {n.detalle}</p>}
-              <p className="mt-2 text-[18px] text-white/70">{[n.responsable, n.tiempo_trabajo != null && `${num(n.tiempo_trabajo)} ${u}`, VALOR[n.valor]?.s].filter(Boolean).join(" · ")}</p>
+              <p className="mt-2 text-[18px] text-white/70">{[n.responsable, n.tiempo_trabajo != null && `${num(n.tiempo_trabajo)} ${u}`].filter(Boolean).join(" · ")}</p>
             </div>
           </>
         )}

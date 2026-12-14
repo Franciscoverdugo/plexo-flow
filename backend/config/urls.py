@@ -9,7 +9,7 @@ from apps.audit.views import AuditEntryViewSet
 from apps.core.dashboard import dashboard
 from apps.core.improvement import improvement_dashboard
 from apps.core.media import protected_media
-from apps.lienzo import calidad, exportar, galeria, reportes, subprocesos, versiones
+from apps.lienzo import calidad, exportar, galeria, presencia, reportes, subprocesos, versiones
 from apps.core.views import health
 from apps.control.views import IndicatorViewSet, PdcaActionViewSet, scorecard
 from apps.documents.views import DocumentViewSet
@@ -87,6 +87,7 @@ api = [
     path("fotos/<int:fid>/", reportes.foto_borrar),
     path("flujos/<int:fid>/recorrido/", reportes.recorrido_paso),
     path("flujos/<int:fid>/word/", exportar.word),
+    path("flujos/<int:fid>/presencia/", presencia.presencia),
     path("flujos/<int:fid>/galeria/vista-previa/", galeria.vista_previa),
     path("galeria/", galeria.galeria),
     path("galeria/<int:pk>/", galeria.publicacion),

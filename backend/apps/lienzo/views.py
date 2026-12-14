@@ -3,6 +3,7 @@ import json
 from datetime import date
 
 from django.db import models, transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -26,6 +27,12 @@ from .serializers import (CarrilSerializer, ConexionSerializer, DepartamentoSeri
                           FlujoRevisionSerializer, FlujoSerializer, NodoSerializer)
 
 
+def nodos_completos():
+    """Las piezas con todo lo que el serializer muestra, en pocas consultas (sin una por pieza)."""
+    return Prefetch("nodos", queryset=Nodo.objects.select_related("creado_por", "reportado_por", "resuelto_por", "subflujo__departamento")
+                    .prefetch_related("fotos"))
+
+
 class FlujoViewSet(viewsets.ModelViewSet):
     """Flujos del lienzo de la empresa activa. Lectura: cualquier miembro. Cambios: editor o más."""
 
@@ -36,8 +43,13 @@ class FlujoViewSet(viewsets.ModelViewSet):
         return FlujoResumenSerializer if self.action == "list" else FlujoSerializer
 
     def get_queryset(self):
-        qs = (super().get_queryset().select_related("departamento", "responsable")
-              .prefetch_related("nodos__fotos", "nodos__reportado_por", "conexiones", "carriles", "revisiones", "departamento__editores"))
+        qs = super().get_queryset().select_related("departamento", "responsable").prefetch_related("conexiones", "carriles", "revisiones", "departamento__editores")
+        if self.action == "list":  # la lista solo dibuja miniaturas: nada de fotos ni personas por pieza
+            qs = qs.prefetch_related(Prefetch("nodos", queryset=Nodo.objects.only("id", "flujo_id", "tipo", "x", "y", "estado", "created_at")))
+        elif self.action in ("metricas", "mermaid"):
+            qs = qs.prefetch_related("nodos")
+        else:
+            qs = qs.prefetch_related(nodos_completos())
         if self.action == "list" and self.request.query_params.get("todos") != "1":
             qs = qs.filter(padre__isnull=True)  # la lista principal muestra procesos; los subprocesos se abren desde su caja
         return qs

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 export function Page({ title, subtitle, actions, children }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode }) {
@@ -63,12 +63,20 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
+  const caja = useRef<HTMLDivElement>(null);
+  const tituloId = useId();
+  useEffect(() => {  // el foco entra al diálogo y regresa a quien lo abrió al cerrarlo
+    const antes = document.activeElement as HTMLElement | null;
+    const primero = caja.current?.querySelector<HTMLElement>("input, textarea, select, button:not([aria-label=Cerrar])");
+    (primero || caja.current)?.focus();
+    return () => antes?.focus?.();
+  }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`mt-10 w-full ${wide ? "max-w-4xl" : "max-w-lg"} rounded-md bg-white shadow-xl`}>
-        <div className="flex items-center justify-between border-b px-4 py-3">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
-          <button className="text-slate-400 hover:text-slate-700" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-3 sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={caja} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={tituloId} className={`mt-4 w-full sm:mt-10 ${wide ? "max-w-4xl" : "max-w-lg"} rounded-md bg-white shadow-xl outline-none`}>
+        <div className="flex items-center justify-between border-b px-4 py-2">
+          <h2 id={tituloId} className="text-[15px] font-semibold">{title}</h2>
+          <button className="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
         </div>
         <div className="max-h-[70vh] overflow-y-auto p-4">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t bg-slate-50 px-4 py-3">{footer}</div>}
